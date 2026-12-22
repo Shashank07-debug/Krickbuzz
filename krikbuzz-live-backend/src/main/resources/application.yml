@@ -2,7 +2,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/krikbuzz
     username: ${DB_USER:krikbuzz}
-    password: ${DB_PASSWORD:krikbuzz}
+    password: ${DB_PASSWORD:krikbuzzpass}
   jpa:
     open-in-view: false
     hibernate:
