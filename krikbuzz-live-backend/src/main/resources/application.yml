@@ -52,7 +52,7 @@ krikbuzz:
     ttl: 24h
   admin:
     email: ${ADMIN_EMAIL:shashank07.dev@gmail.com}
-    password: ${ADMIN_PASSWORD:password123}
+    password: ${ADMIN_PASSWORD:shashankmn1907}
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
