@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/krikbuzz
+    username: ${DB_USER:krikbuzz}
+    password: ${DB_PASSWORD:krikbuzz}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate        # Flyway owns the schema, Hibernate only checks it
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
