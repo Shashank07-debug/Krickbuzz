@@ -1,4 +1,4 @@
 package com.krikbuzz.krikbuzz_live_backend.dto.response;
 
-public class AuthResponse {
+public record AuthResponse(String token, UserDto user) {
 }

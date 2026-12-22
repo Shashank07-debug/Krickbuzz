@@ -49,6 +49,9 @@ public class Ball {
     @Column(nullable = false)
     private int extras;
 
+    @Column(length = 80)
+    private String dismissed;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "extra_type", length = 16)
     private ExtraType extraType;

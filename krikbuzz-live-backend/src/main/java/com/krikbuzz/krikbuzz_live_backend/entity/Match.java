@@ -30,7 +30,16 @@ public class Match {
     private MatchStatus status;
 
     @Column(name = "current_cycle", nullable = false)
-    private int currentCycle;                    // starts at 1, +1 each loop
+    private int currentCycle;
+
+    @Column(length = 80)
+    private String striker;
+
+    @Column(name = "non_striker", length = 80)
+    private String nonStriker;
+
+    @Column(length = 80)
+    private String bowler; // starts at 1, +1 each loop
 
     @Column(name = "current_innings", nullable = false)
     private int currentInnings;
