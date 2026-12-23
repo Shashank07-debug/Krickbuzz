@@ -11,6 +11,8 @@ import com.krikbuzz.krikbuzz_live_backend.repository.BallRepository;
 import com.krikbuzz.krikbuzz_live_backend.repository.MatchRepository;
 import com.krikbuzz.krikbuzz_live_backend.repository.SimCommandRepository;
 import com.krikbuzz.krikbuzz_live_backend.simulator.engine.BallFacts;
+import com.krikbuzz.krikbuzz_live_backend.websocket.BallSaved;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +22,14 @@ public class BallRecorder {
     private final MatchRepository matches;
     private final BallRepository balls;
     private final SimCommandRepository commands;
+    private final ApplicationEventPublisher events;
 
-    public BallRecorder(MatchRepository matches, BallRepository balls, SimCommandRepository commands) {
+    public BallRecorder(MatchRepository matches, BallRepository balls,
+                        SimCommandRepository commands, ApplicationEventPublisher events) {
         this.matches = matches;
         this.balls = balls;
         this.commands = commands;
+        this.events = events;
     }
 
     @Transactional
@@ -47,6 +52,8 @@ public class BallRecorder {
         match.setCurrentInnings(f.innings());
         match.setCurrentOver(f.overNo());
         match.setCurrentOverIndex(f.overIndex());
+
+        events.publishEvent(new BallSaved(ball));   // sent to sockets only after commit
         return ball;
     }
 

@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/matches")
 public class MatchController {
 
-    record Score(int runs, int wickets, String overs, double runRate) {
+    public record Score(int runs, int wickets, String overs, double runRate) {
         static Score of(ScoreSnapshot s) {
             int legal = s == null ? 0 : s.getLegalBalls();
             int runs = s == null ? 0 : s.getRuns();
@@ -33,11 +33,11 @@ public class MatchController {
                      int innings, long lastSeq, Score score) {
     }
 
-    record BallView(String type, long seq, int innings, int over, int ballInOver, boolean legal,
+    public record BallView(String type, long seq, int innings, int over, int ballInOver, boolean legal,
                     int runsBat, int extras, ExtraType extraType, boolean wicket, WicketType wicketType,
                     String dismissed, String batter, String nonStriker, String bowler,
                     String commentary, Score score) {
-        static BallView of(Ball b) {
+        public static BallView of(Ball b) {
             return new BallView("ball", b.getSeq(), b.getInnings(), b.getOverNo(), b.getBallInOver(),
                     b.isLegal(), b.getRunsBat(), b.getExtras(), b.getExtraType(), b.isWicket(),
                     b.getWicketType(), b.getDismissed(), b.getBatter(), b.getNonStriker(),
