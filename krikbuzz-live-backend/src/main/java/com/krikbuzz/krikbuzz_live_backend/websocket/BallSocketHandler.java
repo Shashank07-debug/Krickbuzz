@@ -144,6 +144,23 @@ public class BallSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    public void broadcast(String matchId, Object message) {
+        String payload = json.writeValueAsString(message);
+        for (Client client : clients.values()) {
+            if (!client.matchId.equals(matchId)) continue;
+            sender.execute(() -> {
+                client.lock.lock();
+                try {
+                    client.session.sendMessage(new TextMessage(payload));
+                } catch (IOException | RuntimeException e) {
+                    drop(client);
+                } finally {
+                    client.lock.unlock();
+                }
+            });
+        }
+    }
+
     private String toJson(Ball ball) {
         return json.writeValueAsString(BallView.of(ball));
     }
