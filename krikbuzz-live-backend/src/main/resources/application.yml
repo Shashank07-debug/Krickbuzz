@@ -59,7 +59,7 @@ krikbuzz:
   security:
     bcrypt-strength: 12
   simulator:
-    enabled: ${SIMULATOR_ENABLED:false}
+    enabled: ${SIMULATOR_ENABLED:true}
     autostart: true
     match-id: demo
     overs-per-innings: 5

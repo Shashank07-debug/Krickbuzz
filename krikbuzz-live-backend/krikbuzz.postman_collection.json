@@ -1,0 +1,58 @@
+{
+  "info": { "name": "KrikBuzz Day 1", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8087" },
+    { "key": "adminEmail", "value": "shashank07.dev@gmail.com" },
+    { "key": "adminPassword", "value": "shashankmn1907" },
+    { "key": "adminToken", "value": "" },
+    { "key": "fanToken", "value": "" }
+  ],
+  "item": [
+    { "name": "1 Health", "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }] },
+
+    { "name": "2 Signup fan", "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/signup",
+      "header": [{ "key": "Content-Type", "value": "application/json" }],
+      "body": { "mode": "raw", "raw": "{\"email\":\"fan{{$timestamp}}@example.com\",\"password\":\"Passw0rd-Test1\",\"name\":\"Fan\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('201', () => pm.response.to.have.status(201));", "pm.collectionVariables.set('fanToken', pm.response.json().token);"] } }] },
+
+    { "name": "3 Login admin", "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/login",
+      "header": [{ "key": "Content-Type", "value": "application/json" }],
+      "body": { "mode": "raw", "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{adminPassword}}\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));", "pm.collectionVariables.set('adminToken', pm.response.json().token);"] } }] },
+
+    { "name": "4 Matches", "request": { "method": "GET", "url": "{{baseUrl}}/api/matches" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('has demo', () => pm.expect(pm.response.json().matches.map(m => m.id)).to.include('demo'));"] } }] },
+
+    { "name": "5 Match demo", "request": { "method": "GET", "url": "{{baseUrl}}/api/matches/demo" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200', () => pm.response.to.have.status(200));"] } }] },
+
+    { "name": "6 Balls", "request": { "method": "GET", "url": "{{baseUrl}}/api/matches/demo/balls?since=0" },
+      "event": [{ "listen": "test", "script": { "exec": ["const b = pm.response.json().balls;", "pm.test('has balls', () => pm.expect(b.length).to.be.above(0));", "pm.test('seq has no gaps', () => b.forEach((x, i) => pm.expect(x.seq).to.eql(b[0].seq + i)));"] } }] },
+
+    { "name": "7 Simulate no token", "request": { "method": "POST", "url": "{{baseUrl}}/api/matches/demo/simulate",
+      "header": [{ "key": "Content-Type", "value": "application/json" }],
+      "body": { "mode": "raw", "raw": "{\"type\":\"PAUSE\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }] },
+
+    { "name": "8 Simulate as fan", "request": { "method": "POST", "url": "{{baseUrl}}/api/matches/demo/simulate",
+      "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{fanToken}}" }],
+      "body": { "mode": "raw", "raw": "{\"type\":\"PAUSE\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }] },
+
+    { "name": "9 Pause", "request": { "method": "POST", "url": "{{baseUrl}}/api/matches/demo/simulate",
+      "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "body": { "mode": "raw", "raw": "{\"type\":\"PAUSE\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('202', () => pm.response.to.have.status(202));"] } }] },
+
+    { "name": "10 Start", "request": { "method": "POST", "url": "{{baseUrl}}/api/matches/demo/simulate",
+      "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "body": { "mode": "raw", "raw": "{\"type\":\"START\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('202', () => pm.response.to.have.status(202));"] } }] },
+
+    { "name": "11 Inject wicket", "request": { "method": "POST", "url": "{{baseUrl}}/api/matches/demo/simulate",
+      "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+      "body": { "mode": "raw", "raw": "{\"type\":\"INJECT_EVENT\",\"event\":\"WICKET\"}" } },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('202', () => pm.response.to.have.status(202));"] } }] }
+  ]
+}

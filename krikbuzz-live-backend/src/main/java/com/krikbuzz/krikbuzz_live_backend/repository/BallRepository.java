@@ -33,4 +33,6 @@ public interface BallRepository extends JpaRepository<Ball, Long> {
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Ball b set b.commentary = :text where b.matchId = :matchId and b.seq = :seq")
     int updateCommentary(@Param("matchId") String matchId, @Param("seq") long seq, @Param("text") String text);
+
+    List<Ball> findByMatchIdAndCycleAndInningsOrderBySeqAsc(String matchId, int cycle, int innings);
 }
