@@ -9,6 +9,9 @@ import com.krikbuzz.krikbuzz_live_backend.error.*;
 import com.krikbuzz.krikbuzz_live_backend.repository.*;
 import com.krikbuzz.krikbuzz_live_backend.security.CurrentUser;
 import com.krikbuzz.krikbuzz_live_backend.service.scoring.*;
+import com.krikbuzz.krikbuzz_live_backend.websocket.BallSocketHandler;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -25,14 +28,16 @@ public class PredictionService {
     private final BallRepository balls;
     private final UserRepository users;
     private final AppProperties props;
+    private final BallSocketHandler socket;
 
     public PredictionService(PredictionRepository predictions, MatchRepository matches,
-                             BallRepository balls, UserRepository users, AppProperties props) {
+                             BallRepository balls, UserRepository users, AppProperties props, BallSocketHandler socket) {
         this.predictions = predictions;
         this.matches = matches;
         this.balls = balls;
         this.users = users;
         this.props = props;
+        this.socket = socket;
     }
 
     @Transactional
@@ -80,6 +85,20 @@ public class PredictionService {
                 BucketScorer.Result r = BucketScorer.score(p.getBucket(), runs);
                 p.markScored(r.points(), r.exact());
             }
+            var position = OverIndex.positionOf(index, props.simulator().oversPerInnings());
+            Map<String, Object> scored = Map.of("type", "over_scored", "matchId", matchId,
+                    "innings", position.innings(), "over", position.over(),
+                    "runs", runs, "bucket", Bucket.forRuns(runs).label());
+            List<Row> top = leaderboard(matchId).stream().limit(10).toList();
+            Map<String, Object> board = Map.of("type", "leaderboard", "matchId", matchId, "rows", top);
+
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {                // send only after the points are saved
+                    socket.broadcast(matchId, scored);
+                    socket.broadcast(matchId, board);
+                }
+            });
         }
     }
 
