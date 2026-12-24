@@ -5,6 +5,7 @@ import java.util.concurrent.*;
 
 import com.krikbuzz.krikbuzz_live_backend.entity.*;
 import com.krikbuzz.krikbuzz_live_backend.repository.BallRepository;
+import com.krikbuzz.krikbuzz_live_backend.repository.PlayerRepository;
 import com.krikbuzz.krikbuzz_live_backend.websocket.*;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -17,13 +18,15 @@ public class CommentaryService {
     private final Semaphore slots = new Semaphore(3);
     private final LlmClient llm;
     private final BallRepository balls;
+    private final PlayerRepository players;
     private final BallSocketHandler socket;
     private final TransactionTemplate tx;
 
-    public CommentaryService(LlmClient llm, BallRepository balls,
+    public CommentaryService(LlmClient llm, BallRepository balls, PlayerRepository players,
                              BallSocketHandler socket, TransactionTemplate tx) {
         this.llm = llm;
         this.balls = balls;
+        this.players = players;
         this.socket = socket;
         this.tx = tx;
     }
@@ -42,6 +45,7 @@ public class CommentaryService {
                                 b.getBowler() + " to " + b.getBatter() + ": " + outcome(b))
                         .map(s -> s.replace("\n", " "))
                         .filter(s -> s.length() <= 300 && !s.matches(".*\\d.*"))
+                        .filter(s -> !namesOtherPlayer(s, b))
                         .orElse(line);
             } finally {
                 slots.release();
@@ -49,7 +53,15 @@ public class CommentaryService {
         }
         String text = line;
         tx.executeWithoutResult(s -> balls.updateCommentary(b.getMatchId(), b.getSeq(), text));
-        socket.broadcast(b.getMatchId(), Map.of("type", "commentary", "seq", b.getSeq(), "text", text));
+        socket.broadcast(b.getMatchId(), Map.of("type", "commentary", "ballSeq", b.getSeq(), "text", text));
+    }
+
+    private boolean namesOtherPlayer(String line, Ball b) {
+        String allowed = (b.getBatter() + " " + b.getBowler() + " " + b.getDismissed()).toLowerCase();
+        String text = " " + line.toLowerCase().replaceAll("[^a-z]+", " ") + " ";
+        return players.findAllByOrderByTeamAscIdAsc().stream()
+                .flatMap(p -> java.util.Arrays.stream(p.getName().toLowerCase().split(" ")))
+                .anyMatch(part -> text.contains(" " + part + " ") && !allowed.contains(part));
     }
 
     private static String outcome(Ball b) {
