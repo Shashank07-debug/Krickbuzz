@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 import com.krikbuzz.krikbuzz_live_backend.ai.LlmClient;
 import com.krikbuzz.krikbuzz_live_backend.entity.ChatMessage;
 import com.krikbuzz.krikbuzz_live_backend.enums.ModerationVerdict;
+import com.krikbuzz.krikbuzz_live_backend.error.NotFoundException;
 import com.krikbuzz.krikbuzz_live_backend.repository.*;
 import com.krikbuzz.krikbuzz_live_backend.security.CurrentUser;
 import com.krikbuzz.krikbuzz_live_backend.websocket.BallSocketHandler;
@@ -51,6 +52,7 @@ public class ChatController {
         var views = new ArrayList<>(messages
                 .findTop50ByMatchIdAndVerdictOrderByIdDesc(id, ModerationVerdict.SAFE)
                 .stream().map(m -> View.of(m, m.getUser().getName())).toList());
+        if (!matches.existsById(id)) throw new NotFoundException("Unknown match");
         Collections.reverse(views);
         return Map.of("messages", views);
     }

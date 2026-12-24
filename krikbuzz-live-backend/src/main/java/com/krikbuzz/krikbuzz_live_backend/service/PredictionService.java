@@ -49,7 +49,7 @@ public class PredictionService {
             throw new BadRequestException("Invalid innings or over");
         }
         Match match = matches.findByIdForShare(matchId)
-                .orElseThrow(() -> new BadRequestException("Unknown match"));
+                .orElseThrow(() -> new NotFoundException("Unknown match"));
         long current = match.getCurrentOverIndex();
         int cycle = Math.max(1, match.getCurrentCycle());
         long target = OverIndex.of(cycle, innings, over, overs);
@@ -105,6 +105,7 @@ public class PredictionService {
     @Transactional(readOnly = true)
     public List<Row> leaderboard(String matchId) {
         List<Row> rows = new ArrayList<>();
+        if (!matches.existsById(matchId)) throw new NotFoundException("Unknown match");
         for (var r : predictions.leaderboard(matchId, PredictionStatus.SCORED, PageRequest.ofSize(100))) {
             rows.add(new Row(rows.size() + 1, r.getName(), r.getPoints(), r.getCorrect()));
         }
