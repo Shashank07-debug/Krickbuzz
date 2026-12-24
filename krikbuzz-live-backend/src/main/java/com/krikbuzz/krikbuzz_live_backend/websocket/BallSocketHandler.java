@@ -5,6 +5,7 @@ import com.krikbuzz.krikbuzz_live_backend.entity.Ball;
 import com.krikbuzz.krikbuzz_live_backend.repository.BallRepository;
 import com.krikbuzz.krikbuzz_live_backend.repository.MatchRepository;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -12,6 +13,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -22,6 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class BallSocketHandler extends TextWebSocketHandler {
+
+    public static final String CHANNEL = "krik:fanout";
 
     private static final class Client {
         final WebSocketSession session;
@@ -41,11 +45,14 @@ public class BallSocketHandler extends TextWebSocketHandler {
     private final BallRepository balls;
     private final MatchRepository matches;
     private final JsonMapper json;
+    private final StringRedisTemplate redis;
 
-    public BallSocketHandler(BallRepository balls, MatchRepository matches, JsonMapper json) {
+    public BallSocketHandler(BallRepository balls, MatchRepository matches,
+                             JsonMapper json, StringRedisTemplate redis) {
         this.balls = balls;
         this.matches = matches;
         this.json = json;
+        this.redis = redis;
     }
 
     @Override
@@ -68,6 +75,7 @@ public class BallSocketHandler extends TextWebSocketHandler {
         client.lock.lock();                      // live balls wait until replay is done
         try {
             clients.put(session.getId(), client);
+            markViewers(matchId);
             catchUp(client);
         } finally {
             client.lock.unlock();
@@ -83,11 +91,32 @@ public class BallSocketHandler extends TextWebSocketHandler {
     @TransactionalEventListener
     public void onBall(BallSaved event) {
         Ball ball = event.ball();
-        String payload = toJson(ball);
+        publish(ball.getMatchId(), ball.getSeq(), toJson(ball));
+    }
+
+    public void broadcast(String matchId, Object message) {
+        publish(matchId, -1, json.writeValueAsString(message));
+    }
+
+    private void publish(String matchId, long seq, String payload) {
+        String message = matchId + "\n" + seq + "\n" + payload;
+        try {
+            redis.convertAndSend(CHANNEL, message);
+        } catch (RuntimeException e) {
+            receive(message);                    // Redis down: serve local clients
+        }
+    }
+
+    /** Called for every message on the Redis channel, on every instance. */
+    public void receive(String message) {
+        String[] part = message.split("\n", 3);
+        long seq = Long.parseLong(part[1]);
         for (Client client : clients.values()) {
-            if (client.matchId.equals(ball.getMatchId())) {
-                sender.execute(() -> deliver(client, ball.getSeq(), payload));
-            }
+            if (!client.matchId.equals(part[0])) continue;
+            sender.execute(() -> {
+                if (seq >= 0) deliver(client, seq, part[2]);
+                else send(client, new TextMessage(part[2]));
+            });
         }
     }
 
@@ -100,6 +129,17 @@ public class BallSocketHandler extends TextWebSocketHandler {
             } else if (seq > client.lastSeq) {
                 catchUp(client);                 // fill the gap from the database
             }
+        } catch (IOException | RuntimeException e) {
+            drop(client);
+        } finally {
+            client.lock.unlock();
+        }
+    }
+
+    private void send(Client client, WebSocketMessage<?> message) {
+        client.lock.lock();
+        try {
+            client.session.sendMessage(message);
         } catch (IOException | RuntimeException e) {
             drop(client);
         } finally {
@@ -122,16 +162,8 @@ public class BallSocketHandler extends TextWebSocketHandler {
     @Scheduled(fixedRate = 25000)
     public void heartbeat() {
         for (Client client : clients.values()) {
-            sender.execute(() -> {
-                client.lock.lock();
-                try {
-                    client.session.sendMessage(new PingMessage());
-                } catch (IOException | RuntimeException e) {
-                    drop(client);
-                } finally {
-                    client.lock.unlock();
-                }
-            });
+            markViewers(client.matchId);
+            sender.execute(() -> send(client, new PingMessage()));
         }
     }
 
@@ -144,25 +176,21 @@ public class BallSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    public void broadcast(String matchId, Object message) {
-        String payload = json.writeValueAsString(message);
-        for (Client client : clients.values()) {
-            if (!client.matchId.equals(matchId)) continue;
-            sender.execute(() -> {
-                client.lock.lock();
-                try {
-                    client.session.sendMessage(new TextMessage(payload));
-                } catch (IOException | RuntimeException e) {
-                    drop(client);
-                } finally {
-                    client.lock.unlock();
-                }
-            });
+    /** True if any instance has a viewer for this match. */
+    public boolean hasClients(String matchId) {
+        try {
+            return Boolean.TRUE.equals(redis.hasKey("krik:viewers:" + matchId));
+        } catch (RuntimeException e) {
+            return clients.values().stream().anyMatch(c -> c.matchId.equals(matchId));
         }
     }
 
-    public boolean hasClients(String matchId) {
-        return clients.values().stream().anyMatch(c -> c.matchId.equals(matchId));
+    private void markViewers(String matchId) {
+        try {
+            redis.opsForValue().set("krik:viewers:" + matchId, "1", Duration.ofSeconds(60));
+        } catch (RuntimeException ignored) {
+            // Redis down: the feed still works
+        }
     }
 
     private String toJson(Ball ball) {
