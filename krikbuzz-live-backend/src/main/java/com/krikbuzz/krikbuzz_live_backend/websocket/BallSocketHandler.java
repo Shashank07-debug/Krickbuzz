@@ -161,6 +161,10 @@ public class BallSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    public boolean hasClients(String matchId) {
+        return clients.values().stream().anyMatch(c -> c.matchId.equals(matchId));
+    }
+
     private String toJson(Ball ball) {
         return json.writeValueAsString(BallView.of(ball));
     }
