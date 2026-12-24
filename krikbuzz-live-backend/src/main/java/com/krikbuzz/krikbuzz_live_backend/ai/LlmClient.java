@@ -103,7 +103,7 @@ public class LlmClient {
         long pause;
         synchronized (state) {
             state.failures++;
-            if (status == 429) pause = 60_000;
+            if (status == 429) pause = 60_000L << Math.min(state.failures - 1, 3);   // 1, 2, 4, 8 minutes
             else if (status == 401 || status == 403 || status == 404) pause = 600_000;
             else if (state.failures >= 3) pause = 30_000;
             else pause = 0;
