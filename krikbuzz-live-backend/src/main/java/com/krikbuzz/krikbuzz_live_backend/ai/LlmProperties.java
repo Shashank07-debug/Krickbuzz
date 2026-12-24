@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "llm")
 public record LlmProperties(List<Provider> providers) {
-    public record Provider(String url, String key, String model) {
+    /** rpm is the calls per minute you allow for this model. 0 means no limit. */
+    public record Provider(String url, String key, String model, Integer rpm) {
     }
 }

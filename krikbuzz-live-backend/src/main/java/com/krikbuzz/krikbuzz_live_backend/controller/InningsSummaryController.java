@@ -65,7 +65,7 @@ public class InningsSummaryController {
                         ? "No bowler took a wicket."
                         : "Best bowler: " + best(list, Ball::getBowler, wicket) + " wickets.");
 
-        String text = llm.ask("Summarise this cricket innings in two short sentences. "
+        String text = llm.ask(LlmClient.Priority.LOW, "Summarise this cricket innings in two short sentences. "
                         + "Use only these facts and do not use any digits.", String.join(" ", highlights))
                 .filter(s -> !s.matches("(?s).*\\d.*"))
                 .orElse("The innings is complete.");

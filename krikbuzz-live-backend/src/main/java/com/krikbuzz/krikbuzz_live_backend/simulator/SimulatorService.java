@@ -30,7 +30,7 @@ import org.springframework.stereotype.Service;
 public class SimulatorService {
 
     private static final Logger log = LoggerFactory.getLogger(SimulatorService.class);
-
+    private final SimulatorGuard guard;
     private final AppProperties.Simulator config;
     private final MatchRepository matches;
     private final BallRepository balls;
@@ -44,16 +44,22 @@ public class SimulatorService {
     private boolean started;
 
     public SimulatorService(AppProperties props, MatchRepository matches, BallRepository balls,
-                            PlayerRepository players, BallRecorder recorder) {
+                            PlayerRepository players, BallRecorder recorder, SimulatorGuard guard) {
         this.config = props.simulator();
         this.matches = matches;
         this.balls = balls;
         this.players = players;
         this.recorder = recorder;
+        this.guard = guard;
     }
 
     @Scheduled(fixedDelayString = "${krikbuzz.simulator.tick-ms:2000}")
     public void tick() {
+        if (!guard.isActive()) {
+            started = false;      // start fresh if this instance takes the lock later
+            state = null;
+            return;
+        }
         String id = config.matchId();
         try {
             Match match = matches.findById(id).orElse(null);

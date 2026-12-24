@@ -40,7 +40,7 @@ public class CommentaryService {
         String line = fallback(b);
         if (socket.hasClients(b.getMatchId()) && slots.tryAcquire()) {   // saves free quota
             try {
-                line = llm.ask("Write one lively cricket commentary line under 20 words. "
+                line = line = llm.ask(LlmClient.Priority.LOW, "Write one lively cricket commentary line under 20 words. "
                                         + "Use only the facts given. Do not use any digits.",
                                 b.getBowler() + " to " + b.getBatter() + ": " + outcome(b))
                         .map(s -> s.replace("\n", " "))

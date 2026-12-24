@@ -79,13 +79,16 @@ llm:
   providers:
     - url: https://api.groq.com/openai/v1
       key: ${LLM1_KEY:}
+      rpm: ${LLM1_RPM:0}
       model: ${LLM1_MODEL:}
     - url: https://generativelanguage.googleapis.com/v1beta/openai
       key: ${LLM2_KEY:}
       model: ${LLM2_MODEL:}
+      rpm: ${LLM2_RPM:0}
     - url: https://www.openllm.sh/v1
       key: ${LLM3_KEY:}
       model: ${LLM3_MODEL:}
+      rpm: ${LLM3_RPM:0}
 
 ---
 spring:
