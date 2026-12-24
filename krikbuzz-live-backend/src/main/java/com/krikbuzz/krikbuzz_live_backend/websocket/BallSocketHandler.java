@@ -16,6 +16,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.*;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -70,6 +71,13 @@ public class BallSocketHandler extends TextWebSocketHandler {
         if (matchId == null || !matches.existsById(matchId)) {
             session.close(CloseStatus.BAD_DATA);
             return;
+        }
+        if (session instanceof NativeWebSocketSession ws) {
+            var nativeSession = ws.getNativeSession(jakarta.websocket.Session.class);
+            if (nativeSession != null) {
+                nativeSession.getUserProperties()
+                        .put("org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT", 2000L);
+            }
         }
         Client client = new Client(session, matchId, since);
         client.lock.lock();                      // live balls wait until replay is done
@@ -159,11 +167,31 @@ public class BallSocketHandler extends TextWebSocketHandler {
         } while (page.size() == 500);
     }
 
-    @Scheduled(fixedRate = 25000)
+    @Scheduled(fixedRate = 5000)
     public void heartbeat() {
+        Map<String, Long> latest = new java.util.HashMap<>();
         for (Client client : clients.values()) {
-            markViewers(client.matchId);
-            sender.execute(() -> send(client, new PingMessage()));
+            long seq = latest.computeIfAbsent(client.matchId, id -> {
+                markViewers(id);
+                return matches.findById(id).map(m -> m.getLastSeq()).orElse(0L);
+            });
+            sender.execute(() -> beat(client, seq));
+        }
+    }
+
+    private void beat(Client client, long latestSeq) {
+        client.lock.lock();
+        try {
+            if (latestSeq > client.lastSeq) catchUp(client);   // repair a missed ball
+            client.session.sendMessage(new TextMessage(json.writeValueAsString(Map.of(
+                    "type", "heartbeat",
+                    "matchId", client.matchId,
+                    "latestSeq", latestSeq,
+                    "ts", java.time.Instant.now().toString()))));
+        } catch (IOException | RuntimeException e) {
+            drop(client);
+        } finally {
+            client.lock.unlock();
         }
     }
 
