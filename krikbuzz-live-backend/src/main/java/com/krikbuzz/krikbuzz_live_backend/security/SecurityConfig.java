@@ -63,6 +63,7 @@ public class SecurityConfig {
                                 "/api/auth/oauth/exchange").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/ask").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/simulate").hasRole("ADMIN")
+                        .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o
