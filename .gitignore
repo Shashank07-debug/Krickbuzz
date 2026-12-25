@@ -1,11 +1,7 @@
-
-.env
-.env.*
-graphify-out/
-.agents/
-skills-lock.json
-
-
 .env
 .env.*
 !.env.example
+graphify-out/
+.agents/
+skills-lock.json
+krikbuzz-frontend/docs/
