@@ -303,3 +303,16 @@ Standard error (`GlobalExceptionHandler` / `ApiError`):
 ## 7. Seeded Demo Teams & Roster (from `V4` migration — no invented names)
 - **Bengaluru Blasters:** Arjun Rao, Vikram Sethi, Rohan Mehta, Karthik Iyer (WK), Sameer Khan, Dev Malhotra, Nikhil Joshi, Pranav Nair, Aditya Bose, Tarun Gill, Kabir Anand.
 - **Chennai Chargers:** Rahul Verma, Ishaan Kapoor, Manav Shah, Yash Pillai (WK), Harsh Vyas, Aman Dixit, Sourav Das, Neel Menon, Varun Reddy, Omkar Patil, Zaid Ahmed.
+
+---
+
+## 8. Phase 1 Review Corrections & Client Behavioral Rules
+
+1. **TIMING:** `tickMs = 2000`, so an over is ~12s and a full 2-innings loop is ~2 minutes. Event effects must **never** queue up behind live play. A new delivery cuts or shortens the running effect; the score and over strip always update immediately. Keep the over-end summary non-blocking and under 2s.
+2. **NEXT OVER:** `nextPredictableOver` comes only from REST. Refetch `GET /api/matches/{id}` at every over and innings change. Show which over the pick is for and how many legal balls remain before it starts. On `409 PREDICTION_LOCKED`, refetch the match and offer the new over.
+3. **LOCAL PICKS:** `innings + over` repeats every loop. Store each submitted pick with the latest `seq` at submit time (`submittedAfterSeq`), settle it only against the first matching `(innings, over)` **after** that `seq`, then mark it settled. If `over_scored` was missed (offline or backgrounded), compute the result from loaded balls; if those balls are not available, show `"result unavailable"`.
+4. **LEADERBOARD:** Rows have no user id and names can repeat. Label a matched row as a `"name match"`, and do not guess when multiple rows share the user's name. Points computed locally must never be presented as the server total.
+5. **PAUSE:** There is no WebSocket status event. If heartbeats arrive while `latestSeq` does not change for **10 seconds**, refetch `GET /api/matches/{id}` and display `PAUSED` if that is its status.
+6. **BOOTSTRAP:** After loading initial balls via REST, open the WebSocket with `since` = the highest `seq` loaded. If no balls were loaded, use `match.lastSeq`.
+7. **PUSH:** Web Push is deferred to the end of Phase 7; implement only if everything else passes.
+

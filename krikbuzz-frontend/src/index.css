@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+@theme {
+  /* FLOODLIGHT color tokens */
+  --color-pitch: #07100c;
+  --color-surface: #101c16;
+  --color-surface-raised: #16261e;
+  --color-line: #23362b;
+  --color-line-strong: #324d3e;
+  --color-chalk: #f4f7f2;
+  --color-muted: #9db0a3;
+  --color-signal: #d7ff3e;
+  --color-six: #ffb020;
+  --color-wicket: #ff453a;
+  --color-info: #46c8ff;
+
+  /* Self-hosted typography */
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-sans: "Archivo", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-pitch);
+    color: var(--color-chalk);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-pitch);
+    color: var(--color-chalk);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  [role="tab"] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role="tab"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 2px;
+  }
+}
+
+/* Faint mown outfield stripes + crease hairlines + static grain (fixed, non-interactive) */
+.floodlight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--color-pitch);
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 44px,
+      transparent 44px,
+      transparent 88px
+    ),
+    radial-gradient(
+      ellipse 90% 42% at 50% -10%,
+      rgba(215, 255, 62, 0.075) 0%,
+      transparent 70%
+    );
+}
+
+.floodlight-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Crease hairline accent */
+.crease-rule {
+  position: relative;
+}
+.crease-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--color-line-strong) 12%,
+    var(--color-line-strong) 88%,
+    transparent 100%
+  );
+}
+
+/* Tabular numerals helper for live cricket figures */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly for horizontal over strip overflow */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tactile press feedback (works on touch and pointer) */
+.pressable {
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 140ms ease-out,
+    border-color 140ms ease-out;
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable {
+    transition: opacity 150ms ease-out;
+  }
+  .pressable:active {
+    transform: none;
+  }
+}
