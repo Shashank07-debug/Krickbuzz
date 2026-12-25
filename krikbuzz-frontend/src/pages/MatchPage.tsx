@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowClockwise,
   CircleNotch,
+  SignOut,
   SpeakerHigh,
   SpeakerSlash,
+  User,
   Vibrate,
   WifiSlash,
 } from '@phosphor-icons/react';
@@ -13,6 +15,7 @@ import { unlockAudio } from '../lib/audioHaptics';
 import { clearMatchEffect } from '../lib/dispatchEffect';
 import { useLiveMatch } from '../hooks/useLiveMatch';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useAuthStore } from '../stores/useAuthStore';
 import { useMatchStore } from '../stores/useMatchStore';
 import { useMotionStore } from '../stores/useMotionStore';
 import type { BallView, MatchSummary, MatchTab, MatchView } from '../types/match';
@@ -21,6 +24,9 @@ import { BallFeed } from '../components/BallFeed';
 import { BottomNav } from '../components/BottomNav';
 import { CheerButton } from '../components/CheerButton';
 import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
+import { PredictTab } from '../components/tabs/PredictTab';
+import { ChatTab } from '../components/tabs/ChatTab';
+import { AskTab } from '../components/tabs/AskTab';
 
 // Lazy-load GSAP motion overlays so initial JS stays slim
 const LazyMatchEffects = lazy(() => import('../components/effects/MatchEffects'));
@@ -30,11 +36,38 @@ const LazyDevPanel = import.meta.env.DEV
   ? lazy(() => import('../components/dev/EffectsDevPanel'))
   : null;
 
+const VALID_TABS: MatchTab[] = ['feed', 'predict', 'chat', 'ask', 'stats'];
+
+function parseTab(raw: string | null): MatchTab {
+  if (raw && VALID_TABS.includes(raw as MatchTab)) return raw as MatchTab;
+  return 'feed';
+}
+
 export function MatchPage() {
   const { id = 'demo' } = useParams();
-  const [activeTab, setActiveTab] = useState<MatchTab>('feed');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<MatchTab>(() => parseTab(searchParams.get('tab')));
   const [scrolled, setScrolled] = useState(false);
   const reducedMotion = useReducedMotion();
+
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam) {
+      setActiveTab(parseTab(tabParam));
+    }
+  }, [searchParams]);
+
+  const handleSelectTab = (tab: MatchTab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'feed') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
 
   // Dev-only edge-case stress fixture (?fixture=stress). Completely absent in production builds.
   const useStressFixture =
@@ -67,7 +100,7 @@ export function MatchPage() {
     };
   }, [useStressFixture]);
 
-  const { retry } = useLiveMatch(id, !useStressFixture);
+  const { retry, refreshMatch } = useLiveMatch(id, !useStressFixture);
 
   const liveMatch = useMatchStore((s) => s.match);
   const liveBalls = useMatchStore((s) => s.balls);
@@ -113,6 +146,10 @@ export function MatchPage() {
     toggleSound();
   };
 
+  const loginHref = `/login?next=${encodeURIComponent(
+    activeTab === 'feed' ? `/match/${id}` : `/match/${id}?tab=${activeTab}`
+  )}`;
+
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Screen-reader live announcement for fours, sixes, wickets, and prediction wins */}
@@ -133,7 +170,7 @@ export function MatchPage() {
               aria-pressed={soundEnabled}
               aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
               className={[
-                'pressable inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
+                'pressable inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
                 soundEnabled
                   ? 'border-signal bg-signal/15 text-signal'
                   : 'border-line bg-surface text-muted',
@@ -151,7 +188,7 @@ export function MatchPage() {
               aria-pressed={vibrationEnabled}
               aria-label={vibrationEnabled ? 'Disable vibration' : 'Enable vibration'}
               className={[
-                'pressable inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
+                'pressable inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
                 vibrationEnabled
                   ? 'border-signal bg-signal/15 text-signal'
                   : 'border-line bg-surface text-muted',
@@ -159,9 +196,25 @@ export function MatchPage() {
             >
               <Vibrate size={14} weight="bold" aria-hidden="true" />
             </button>
-            <span className="ml-0.5 hidden font-mono text-[10px] tracking-wider text-muted uppercase sm:inline">
-              {useStressFixture ? 'Dev fixture' : id}
-            </span>
+            {user ? (
+              <button
+                type="button"
+                onClick={() => logout()}
+                aria-label={`Sign out ${user.name}`}
+                className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-sm border border-line bg-surface px-2.5 font-mono text-[10px] font-semibold text-chalk"
+              >
+                <span className="max-w-[68px] truncate">{user.name}</span>
+                <SignOut size={12} weight="bold" className="shrink-0 text-muted" aria-hidden="true" />
+              </button>
+            ) : (
+              <Link
+                to={loginHref}
+                className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-sm border border-line-strong bg-surface px-2.5 font-mono text-[10px] font-semibold text-chalk uppercase"
+              >
+                <User size={12} weight="bold" aria-hidden="true" />
+                Sign in
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -209,7 +262,7 @@ export function MatchPage() {
           match={match}
           currentOverBalls={currentOverBalls}
           connectionState={effectiveConn}
-          collapsed={scrolled}
+          collapsed={scrolled || activeTab !== 'feed'}
         />
       ) : (
         <div className="mx-auto w-full max-w-[768px] px-4 py-8">
@@ -238,29 +291,42 @@ export function MatchPage() {
       )}
 
       <main className="flex-1">
-        {activeTab === 'feed' ? (
-          match ? (
-            <>
-              <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2 px-4 pt-3">
-                <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
-                  Ball by ball · newest first
-                </span>
-                <CheerButton />
-              </div>
-              <BallFeed balls={balls} summary={summary} />
-            </>
-          ) : null
-        ) : (
+        {activeTab === 'feed' && match && (
+          <>
+            <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2 px-4 pt-3">
+              <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+                Ball by ball · newest first
+              </span>
+              <CheerButton />
+            </div>
+            <BallFeed balls={balls} summary={summary} />
+          </>
+        )}
+
+        {activeTab === 'predict' && match && (
+          <PredictTab
+            matchId={id}
+            match={match}
+            currentOverBalls={currentOverBalls}
+            onRefetchMatch={refreshMatch}
+          />
+        )}
+
+        {activeTab === 'chat' && <ChatTab matchId={id} />}
+
+        {activeTab === 'ask' && <AskTab matchId={id} />}
+
+        {activeTab === 'stats' && (
           <div className="mx-auto w-full max-w-[768px] px-4 py-10 pb-28">
             <div className="border border-line bg-surface p-5">
               <p className="font-mono text-[11px] font-semibold tracking-wider text-signal uppercase">
-                {activeTab} · upcoming phase
+                Stats · upcoming phase
               </p>
               <h2 className="mt-1 font-display text-[32px] leading-none font-extrabold text-chalk uppercase">
-                {TAB_STUB_COPY[activeTab].title}
+                Innings stats
               </h2>
               <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                {TAB_STUB_COPY[activeTab].body}
+                Run worm, over bars, partnership, and last-wicket breakdowns computed from real ball data land in Phase 6.
               </p>
             </div>
           </div>
@@ -280,7 +346,7 @@ export function MatchPage() {
         </EffectErrorBoundary>
       )}
 
-      <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+      <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
     </div>
   );
 }
@@ -333,22 +399,3 @@ function LoadingScoreboard({
     </div>
   );
 }
-
-const TAB_STUB_COPY: Record<Exclude<MatchTab, 'feed'>, { title: string; body: string }> = {
-  predict: {
-    title: 'Next-over predictions',
-    body: 'Predict 0-5, 6-10, or 11+ runs for the next open over. Live submission, local pick tracking, and leaderboard land in Phase 5.',
-  },
-  chat: {
-    title: 'Match chat',
-    body: 'Real-time fan chat with optimistic sends, moderation, and rate-limit feedback lands in Phase 5.',
-  },
-  ask: {
-    title: 'Ask the match',
-    body: 'Ask questions grounded strictly in this innings. Voice input and answer cards land in Phase 5.',
-  },
-  stats: {
-    title: 'Innings stats',
-    body: 'Run worm, over bars, partnership, and last-wicket breakdowns computed from real ball data land in Phase 6.',
-  },
-};

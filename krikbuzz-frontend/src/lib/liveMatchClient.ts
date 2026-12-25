@@ -17,10 +17,12 @@ import {
   matchEffectController,
   type EffectController,
 } from './effectController';
-import { applyEffectDecision } from './dispatchEffect';
+import { applyEffectDecision, triggerDirectMatchEffect } from './dispatchEffect';
 import { ballRunsTotal } from './ballFormat';
 import { useMatchStore, type MatchStoreState } from '../stores/useMatchStore';
 import { useMotionStore } from '../stores/useMotionStore';
+import { useChatStore } from '../stores/useChatStore';
+import { usePredictionStore } from '../stores/usePredictionStore';
 
 export interface WebSocketLike {
   readonly readyState: number;
@@ -120,6 +122,7 @@ export class LiveMatchClient {
 
     this.effectController.reset();
     useMotionStore.getState().resetEffects();
+    useChatStore.getState().resetForMatch(matchId);
     this.getStore().resetForMatch(matchId);
 
     if (typeof window !== 'undefined') {
@@ -167,6 +170,10 @@ export class LiveMatchClient {
     this.reconnectAttempt = 0;
     this.clearReconnectTimer();
     void this.bootstrap(false);
+  }
+
+  refreshMatch(): void {
+    void this.refetchMatchMeta();
   }
 
   private async bootstrap(isRestart: boolean): Promise<void> {
@@ -226,6 +233,7 @@ export class LiveMatchClient {
         summary,
         this.now()
       );
+      usePredictionStore.getState().settleFromBalls(matchId, this.getStore().balls);
       this.restarting = false;
 
       // Connect WS using highest loaded seq (or match.lastSeq if none loaded)
@@ -342,6 +350,9 @@ export class LiveMatchClient {
           void this.runBackfill(res.gapSince);
         }
         if (res.overChanged || res.inningsChanged || res.loopReset) {
+          if (this.matchId) {
+            usePredictionStore.getState().settleFromBalls(this.matchId, this.getStore().balls);
+          }
           void this.refetchMatchMeta();
         }
         break;
@@ -371,10 +382,17 @@ export class LiveMatchClient {
       }
       case 'over_scored': {
         store.ingestOverScored(msg);
+        const settled = usePredictionStore
+          .getState()
+          .settleFromOverScored(msg, store.maxSeenSeq);
+        const bestWin = settled.reduce((max, p) => Math.max(max, p.points ?? 0), 0);
+        if (bestWin > 0 && this.isDocumentVisible()) {
+          triggerDirectMatchEffect('prediction_win', 'live', { points: bestWin });
+        }
         break;
       }
       case 'chat': {
-        // Chat store subscribes in Phase 5
+        useChatStore.getState().ingestLiveMessage(msg);
         break;
       }
     }
@@ -403,6 +421,7 @@ export class LiveMatchClient {
         });
       }
       const { added } = this.getStore().ingestBallsBatch(balls, this.now());
+      usePredictionStore.getState().settleFromBalls(matchId, this.getStore().balls);
       if (added > 0) {
         this.getStore().recordBackfill(added);
       }

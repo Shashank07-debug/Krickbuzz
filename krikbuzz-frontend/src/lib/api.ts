@@ -1,6 +1,20 @@
-import type { BallView, MatchSummary, MatchView } from '../types/match';
-import type { LeaderboardRow } from '../types/live';
+import type { BallView, BucketLabel, MatchSummary, MatchView } from '../types/match';
+import type { ChatMessage, LeaderboardRow } from '../types/live';
 import { ENV } from './env';
+
+export type UserRole = 'FAN' | 'ADMIN';
+
+export interface UserDto {
+  id: number;
+  email: string;
+  name: string;
+  role: UserRole;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: UserDto;
+}
 
 export interface ApiErrorShape {
   status: number;
@@ -137,4 +151,113 @@ export async function fetchLeaderboard(
     signal
   );
   return Array.isArray(data.leaderboard) ? data.leaderboard : [];
+}
+
+async function apiPost<T>(
+  path: string,
+  body: unknown,
+  token?: string | null,
+  signal?: AbortSignal
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const init: RequestInit = {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
+  };
+  const response = await fetch(`${ENV.apiUrl}${path}`, init);
+  if (!response.ok) {
+    throw await parseApiError(response);
+  }
+  return (await response.json()) as T;
+}
+
+export async function apiSignup(payload: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<AuthResponse> {
+  return apiPost<AuthResponse>('/api/auth/signup', payload);
+}
+
+export async function apiLogin(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return apiPost<AuthResponse>('/api/auth/login', payload);
+}
+
+export async function apiOAuthExchange(code: string): Promise<AuthResponse> {
+  return apiPost<AuthResponse>('/api/auth/oauth/exchange', { code });
+}
+
+export async function apiMe(token: string, signal?: AbortSignal): Promise<UserDto> {
+  const init: RequestInit = {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    ...(signal ? { signal } : {}),
+  };
+  const response = await fetch(`${ENV.apiUrl}/api/auth/me`, init);
+  if (!response.ok) {
+    throw await parseApiError(response);
+  }
+  return (await response.json()) as UserDto;
+}
+
+export async function fetchChatHistory(
+  matchId: string,
+  signal?: AbortSignal
+): Promise<ChatMessage[]> {
+  const data = await apiGet<{ messages: ChatMessage[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    signal
+  );
+  return Array.isArray(data.messages) ? data.messages : [];
+}
+
+export async function postChatMessage(
+  matchId: string,
+  text: string,
+  token: string
+): Promise<ChatMessage> {
+  return apiPost<ChatMessage>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    { text },
+    token
+  );
+}
+
+export async function postPrediction(
+  matchId: string,
+  payload: { innings: number; over: number; bucket: BucketLabel },
+  token: string
+): Promise<{ status: string }> {
+  return apiPost<{ status: string }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+    payload,
+    token
+  );
+}
+
+export async function postAskQuestion(
+  matchId: string,
+  question: string,
+  signal?: AbortSignal
+): Promise<{ answer: string }> {
+  return apiPost<{ answer: string }>(
+    `/api/matches/${encodeURIComponent(matchId)}/ask`,
+    { question },
+    null,
+    signal
+  );
 }

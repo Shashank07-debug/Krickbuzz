@@ -18,5 +18,6 @@ export function useLiveMatch(matchId: string, enabled = true) {
 
   return {
     retry: () => clientRef.current?.retry(),
+    refreshMatch: () => clientRef.current?.refreshMatch(),
   };
 }

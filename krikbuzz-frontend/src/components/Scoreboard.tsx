@@ -63,16 +63,16 @@ export function Scoreboard({
         {collapsed ? (
           /* Compact pinned strip when user scrolls down the ball feed */
           <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-baseline gap-2.5">
-                <span className="font-mono text-[11px] font-semibold tracking-wider text-muted uppercase">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <span className="shrink-0 font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
                   {battingCode}
                 </span>
-                <span className="font-display text-[32px] leading-none font-extrabold tracking-tight text-chalk tnum">
+                <span className="shrink-0 whitespace-nowrap font-display text-[28px] leading-none font-extrabold tracking-tight text-chalk tnum">
                   <ScoreDigitRoll value={match.score.runs} />/<ScoreDigitRoll value={match.score.wickets} />
                 </span>
-                <span className="font-mono text-[12px] text-muted tnum">
-                  ({match.score.overs}) · CRR {match.score.runRate.toFixed(2)}
+                <span className="truncate font-mono text-[11px] text-muted tnum">
+                  ({match.score.overs}) · {match.score.runRate.toFixed(1)}
                 </span>
               </div>
               <StatusBadge isPaused={isPaused} conn={conn} connectionState={connectionState} />
