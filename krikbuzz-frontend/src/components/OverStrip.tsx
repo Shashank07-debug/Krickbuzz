@@ -7,6 +7,7 @@ interface OverStripProps {
   balls: BallView[];
   nextPredictableOver: OverRef;
   compact?: boolean;
+  animateSeq?: number | null;
 }
 
 const SLOT_TONE_CLASSES: Record<BallTone, string> = {
@@ -26,6 +27,7 @@ export function OverStrip({
   balls,
   nextPredictableOver,
   compact = false,
+  animateSeq = null,
 }: OverStripProps) {
   const overTotal = balls.reduce((sum, b) => sum + ballRunsTotal(b), 0);
   const legalCount = balls.filter((b) => b.legal).length;
@@ -62,6 +64,7 @@ export function OverStrip({
         {balls.map((ball) => {
           const badge = getBallBadge(ball);
           const isExtra = !ball.legal;
+          const isFreshLive = animateSeq !== null && ball.seq === animateSeq;
           return (
             <div
               key={ball.seq}
@@ -71,6 +74,7 @@ export function OverStrip({
                 'flex shrink-0 flex-col items-center justify-center rounded-sm tnum',
                 compact ? 'h-9 min-w-9 px-1.5' : 'h-11 min-w-11 px-2',
                 isExtra ? 'min-w-12 rounded-[10px]' : 'flex-1 basis-0',
+                isFreshLive ? 'kb-slot-slam' : '',
                 SLOT_TONE_CLASSES[badge.tone],
               ].join(' ')}
             >

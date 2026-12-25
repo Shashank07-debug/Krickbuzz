@@ -12,7 +12,15 @@ import {
   computeBackoffMs,
   getBootstrapSince,
 } from './ballStoreLogic';
+import {
+  RECONNECT_REPLAY_SUPPRESS_MS,
+  matchEffectController,
+  type EffectController,
+} from './effectController';
+import { applyEffectDecision } from './dispatchEffect';
+import { ballRunsTotal } from './ballFormat';
 import { useMatchStore, type MatchStoreState } from '../stores/useMatchStore';
+import { useMotionStore } from '../stores/useMotionStore';
 
 export interface WebSocketLike {
   readonly readyState: number;
@@ -32,6 +40,7 @@ export interface LiveMatchClientDeps {
   fetchSummary?: (matchId: string, signal?: AbortSignal) => Promise<MatchSummary | null>;
   createWebSocket?: (url: string) => WebSocketLike;
   getStore?: () => MatchStoreState;
+  effectController?: EffectController;
   now?: () => number;
   random?: () => number;
   isOnline?: () => boolean;
@@ -51,6 +60,7 @@ export class LiveMatchClient {
   ) => Promise<MatchSummary | null>;
   private readonly createWsFn: (url: string) => WebSocketLike;
   private readonly getStore: () => MatchStoreState;
+  private readonly effectController: EffectController;
   private readonly now: () => number;
   private readonly random: () => number;
   private readonly isOnline: () => boolean;
@@ -72,6 +82,8 @@ export class LiveMatchClient {
   private reconnectStartedAt: number | null = null;
   private restarting = false;
   private lastBootstrapGeneration = 0;
+  private hasConnectedOnce = false;
+  private reconnectSuppressUntilMs = 0;
 
   private readonly onOnlineBound = () => this.handleOnline();
   private readonly onOfflineBound = () => this.handleOffline();
@@ -83,6 +95,7 @@ export class LiveMatchClient {
     this.fetchSummaryFn = deps.fetchSummary ?? defaultFetchSummary;
     this.createWsFn = deps.createWebSocket ?? ((url) => new WebSocket(url));
     this.getStore = deps.getStore ?? (() => useMatchStore.getState());
+    this.effectController = deps.effectController ?? matchEffectController;
     this.now = deps.now ?? (() => Date.now());
     this.random = deps.random ?? (() => Math.random());
     this.isOnline =
@@ -102,7 +115,11 @@ export class LiveMatchClient {
     this.lastPauseCheckAt = 0;
     this.reconnectStartedAt = null;
     this.restarting = false;
+    this.hasConnectedOnce = false;
+    this.reconnectSuppressUntilMs = 0;
 
+    this.effectController.reset();
+    useMotionStore.getState().resetEffects();
     this.getStore().resetForMatch(matchId);
 
     if (typeof window !== 'undefined') {
@@ -164,6 +181,8 @@ export class LiveMatchClient {
     this.abortController = controller;
 
     if (isRestart) {
+      this.effectController.reset();
+      useMotionStore.getState().resetEffects();
       this.getStore().clearStaleForRestart(matchId);
     }
 
@@ -194,6 +213,13 @@ export class LiveMatchClient {
       if (this.stopped || this.lastBootstrapGeneration !== generation) return;
 
       this.clearSlowWakeTimer();
+      // Mark all bootstrap balls as seen so they never trigger effects
+      for (const b of restBalls) {
+        this.effectController.handleBall(b, 'bootstrap', {
+          isDocumentVisible: this.isDocumentVisible(),
+          nowMs: this.now(),
+        });
+      }
       const { highestLoadedSeq } = this.getStore().applyBootstrap(
         match,
         restBalls,
@@ -237,6 +263,11 @@ export class LiveMatchClient {
 
     socket.onopen = () => {
       if (this.ws !== socket || this.stopped) return;
+      if (this.hasConnectedOnce) {
+        // Suppress effects for catch-up balls replayed immediately after reconnect
+        this.reconnectSuppressUntilMs = this.now() + RECONNECT_REPLAY_SUPPRESS_MS;
+      }
+      this.hasConnectedOnce = true;
       if (this.reconnectStartedAt !== null) {
         this.getStore().recordReconnectMs(this.now() - this.reconnectStartedAt);
         this.reconnectStartedAt = null;
@@ -278,10 +309,34 @@ export class LiveMatchClient {
     const store = this.getStore();
     switch (msg.type) {
       case 'ball': {
-        const res = store.ingestBall(msg, this.now());
+        const nowMs = this.now();
+        const res = store.ingestBall(msg, nowMs);
         if (res.seqWentBackwards) {
           this.triggerRestart();
           return;
+        }
+        if (res.accepted) {
+          const source =
+            nowMs < this.reconnectSuppressUntilMs ? 'replay' : 'live';
+          let overSummary: { overRuns: number; overWickets: number } | undefined;
+          if (msg.legal && msg.ballInOver === 6) {
+            const sameOver = this.getStore().balls.filter(
+              (b) => b.innings === msg.innings && b.over === msg.over
+            );
+            overSummary = {
+              overRuns: sameOver.reduce((acc, b) => acc + ballRunsTotal(b), 0),
+              overWickets: sameOver.reduce((acc, b) => acc + (b.wicket ? 1 : 0), 0),
+            };
+          }
+          if (source === 'live' && this.isDocumentVisible()) {
+            useMotionStore.getState().setLastLiveSlotSeq(msg.seq);
+          }
+          const decision = this.effectController.handleBall(msg, source, {
+            isDocumentVisible: this.isDocumentVisible(),
+            nowMs,
+            ...(overSummary ? { overSummary } : {}),
+          });
+          applyEffectDecision(decision.action, decision.effect);
         }
         if (res.gapSince !== null) {
           void this.runBackfill(res.gapSince);
@@ -341,6 +396,12 @@ export class LiveMatchClient {
     try {
       const balls = await this.fetchBallsSinceFn(matchId, since, this.abortController?.signal);
       if (this.stopped) return;
+      for (const b of balls) {
+        this.effectController.handleBall(b, 'backfill', {
+          isDocumentVisible: this.isDocumentVisible(),
+          nowMs: this.now(),
+        });
+      }
       const { added } = this.getStore().ingestBallsBatch(balls, this.now());
       if (added > 0) {
         this.getStore().recordBackfill(added);

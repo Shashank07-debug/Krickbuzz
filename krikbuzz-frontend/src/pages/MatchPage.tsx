@@ -1,18 +1,40 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { ArrowClockwise, CircleNotch, WifiSlash } from '@phosphor-icons/react';
+import {
+  ArrowClockwise,
+  CircleNotch,
+  SpeakerHigh,
+  SpeakerSlash,
+  Vibrate,
+  WifiSlash,
+} from '@phosphor-icons/react';
 import { groupBallsByOverNewestFirst } from '../lib/ballFormat';
+import { unlockAudio } from '../lib/audioHaptics';
+import { clearMatchEffect } from '../lib/dispatchEffect';
 import { useLiveMatch } from '../hooks/useLiveMatch';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useMatchStore } from '../stores/useMatchStore';
+import { useMotionStore } from '../stores/useMotionStore';
 import type { BallView, MatchSummary, MatchTab, MatchView } from '../types/match';
 import { Scoreboard } from '../components/Scoreboard';
 import { BallFeed } from '../components/BallFeed';
 import { BottomNav } from '../components/BottomNav';
+import { CheerButton } from '../components/CheerButton';
+import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
+
+// Lazy-load GSAP motion overlays so initial JS stays slim
+const LazyMatchEffects = lazy(() => import('../components/effects/MatchEffects'));
+
+// Lazy-load dev-only effects trigger panel (stripped from production builds)
+const LazyDevPanel = import.meta.env.DEV
+  ? lazy(() => import('../components/dev/EffectsDevPanel'))
+  : null;
 
 export function MatchPage() {
   const { id = 'demo' } = useParams();
   const [activeTab, setActiveTab] = useState<MatchTab>('feed');
   const [scrolled, setScrolled] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   // Dev-only edge-case stress fixture (?fixture=stress). Completely absent in production builds.
   const useStressFixture =
@@ -55,6 +77,13 @@ export function MatchPage() {
   const isLoading = useMatchStore((s) => s.isLoading);
   const error = useMatchStore((s) => s.error);
 
+  const activeEffect = useMotionStore((s) => s.activeEffect);
+  const announcement = useMotionStore((s) => s.announcement);
+  const soundEnabled = useMotionStore((s) => s.soundEnabled);
+  const vibrationEnabled = useMotionStore((s) => s.vibrationEnabled);
+  const toggleSound = useMotionStore((s) => s.toggleSound);
+  const toggleVibration = useMotionStore((s) => s.toggleVibration);
+
   useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 96);
@@ -77,19 +106,73 @@ export function MatchPage() {
     );
   }, [balls, match]);
 
+  const handleToggleSound = () => {
+    if (!soundEnabled) {
+      unlockAudio();
+    }
+    toggleSound();
+  };
+
   return (
     <div className="flex min-h-dvh flex-col">
+      {/* Screen-reader live announcement for fours, sixes, wickets, and prediction wins */}
+      <div className="sr-only" aria-live="assertive" aria-atomic="true">
+        {announcement}
+      </div>
+
       {/* Compact brand header */}
-      <div className="border-b border-line/80 bg-pitch px-4 py-2">
+      <div className="border-b border-line/80 bg-pitch px-4 py-1.5">
         <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2">
           <span className="font-display text-[19px] leading-none font-black tracking-wide text-chalk uppercase">
             Krikbuzz <span className="text-signal">Live</span>
           </span>
-          <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
-            {useStressFixture ? 'Dev stress fixture' : `Match · ${id}`}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleToggleSound}
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+              className={[
+                'pressable inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
+                soundEnabled
+                  ? 'border-signal bg-signal/15 text-signal'
+                  : 'border-line bg-surface text-muted',
+              ].join(' ')}
+            >
+              {soundEnabled ? (
+                <SpeakerHigh size={14} weight="bold" aria-hidden="true" />
+              ) : (
+                <SpeakerSlash size={14} weight="bold" aria-hidden="true" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={toggleVibration}
+              aria-pressed={vibrationEnabled}
+              aria-label={vibrationEnabled ? 'Disable vibration' : 'Enable vibration'}
+              className={[
+                'pressable inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-sm border px-2 font-mono text-[10px] font-semibold uppercase',
+                vibrationEnabled
+                  ? 'border-signal bg-signal/15 text-signal'
+                  : 'border-line bg-surface text-muted',
+              ].join(' ')}
+            >
+              <Vibrate size={14} weight="bold" aria-hidden="true" />
+            </button>
+            <span className="ml-0.5 hidden font-mono text-[10px] tracking-wider text-muted uppercase sm:inline">
+              {useStressFixture ? 'Dev fixture' : id}
+            </span>
+          </div>
         </div>
       </div>
+
+      {LazyDevPanel && (
+        <EffectErrorBoundary>
+          <Suspense fallback={null}>
+            <LazyDevPanel />
+          </Suspense>
+        </EffectErrorBoundary>
+      )}
 
       {useStressFixture && (
         <div className="border-b border-info/40 bg-info/10 px-4 py-1.5">
@@ -131,10 +214,7 @@ export function MatchPage() {
       ) : (
         <div className="mx-auto w-full max-w-[768px] px-4 py-8">
           {error ? (
-            <div
-              role="alert"
-              className="border border-wicket/60 bg-surface p-5"
-            >
+            <div role="alert" className="border border-wicket/60 bg-surface p-5">
               <p className="font-mono text-[11px] font-semibold tracking-wider text-wicket uppercase">
                 Connection issue
               </p>
@@ -160,7 +240,15 @@ export function MatchPage() {
       <main className="flex-1">
         {activeTab === 'feed' ? (
           match ? (
-            <BallFeed balls={balls} summary={summary} />
+            <>
+              <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2 px-4 pt-3">
+                <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
+                  Ball by ball · newest first
+                </span>
+                <CheerButton />
+              </div>
+              <BallFeed balls={balls} summary={summary} />
+            </>
           ) : null
         ) : (
           <div className="mx-auto w-full max-w-[768px] px-4 py-10 pb-28">
@@ -178,6 +266,19 @@ export function MatchPage() {
           </div>
         )}
       </main>
+
+      {/* Lazy-loaded, non-blocking, error-isolated GSAP motion overlay */}
+      {activeEffect && (
+        <EffectErrorBoundary>
+          <Suspense fallback={null}>
+            <LazyMatchEffects
+              effect={activeEffect}
+              reducedMotion={reducedMotion}
+              onComplete={clearMatchEffect}
+            />
+          </Suspense>
+        </EffectErrorBoundary>
+      )}
 
       <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
     </div>

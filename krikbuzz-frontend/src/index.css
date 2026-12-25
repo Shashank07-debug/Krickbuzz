@@ -139,6 +139,68 @@
   .pressable:active {
     transform: scale(0.97);
   }
+
+  /* Ball slamming into OVER STRIP slot (220ms, transform + opacity only) */
+  .kb-slot-slam {
+    animation: kb-slot-slam 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  /* Scoreboard digit roll (350ms, transform + opacity only) */
+  .kb-digit-roll {
+    animation: kb-digit-roll 350ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  /* Scoreboard-only wicket shake (damped, 3 cycles, transform only) */
+  .kb-scoreboard-shake {
+    animation: kb-scoreboard-shake 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  /* Hold-to-cheer fill bar (transform scaleX only) */
+  .kb-cheer-fill {
+    animation: kb-cheer-fill 450ms linear forwards;
+  }
+}
+
+@keyframes kb-slot-slam {
+  from {
+    opacity: 0.4;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kb-digit-roll {
+  from {
+    opacity: 0.25;
+    transform: translateY(42%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kb-scoreboard-shake {
+  0% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  36% { transform: translateX(5px); }
+  54% { transform: translateX(-4px); }
+  72% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes kb-cheer-fill {
+  from {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -148,4 +210,20 @@
   .pressable:active {
     transform: none;
   }
+  .kb-slot-slam,
+  .kb-digit-roll {
+    animation: kb-simple-fade 180ms ease-out both;
+  }
+  .kb-scoreboard-shake {
+    animation: none;
+  }
+  .kb-cheer-fill {
+    animation: kb-simple-fade 450ms linear forwards;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes kb-simple-fade {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 }

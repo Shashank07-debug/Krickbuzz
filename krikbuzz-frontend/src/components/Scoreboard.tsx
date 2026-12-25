@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Broadcast, CaretRight, CircleNotch, Pause, WifiSlash } from '@phosphor-icons/react';
 import type { BallView, ConnectionState, MatchView } from '../types/match';
 import { getTeamInitials } from '../lib/ballFormat';
+import { useMotionStore } from '../stores/useMotionStore';
 import { OverStrip } from './OverStrip';
+import { ScoreDigitRoll } from './ScoreDigitRoll';
 
 interface ScoreboardProps {
   match: MatchView;
@@ -32,12 +35,28 @@ export function Scoreboard({
   const battingCode = getTeamInitials(battingTeam);
   const conn = CONNECTION_META[connectionState];
   const isPaused = match.status === 'PAUSED';
+  const lastLiveSlotSeq = useMotionStore((s) => s.lastLiveSlotSeq);
+  const scoreboardShakeTick = useMotionStore((s) => s.scoreboardShakeTick);
+  const [shaking, setShaking] = useState(false);
+
+  useEffect(() => {
+    if (scoreboardShakeTick === 0) return;
+    setShaking(false);
+    const raf = requestAnimationFrame(() => setShaking(true));
+    return () => cancelAnimationFrame(raf);
+  }, [scoreboardShakeTick]);
 
   return (
     <header
+      onAnimationEnd={(e) => {
+        if (e.animationName === 'kb-scoreboard-shake') {
+          setShaking(false);
+        }
+      }}
       className={[
         'crease-rule sticky top-0 z-30 bg-pitch/95 backdrop-blur-sm transition-[padding] duration-200 ease-out',
         collapsed ? 'pt-2 pb-2.5' : 'pt-3 pb-3',
+        shaking ? 'kb-scoreboard-shake' : '',
       ].join(' ')}
     >
       <div className="mx-auto w-full max-w-[768px] px-4">
@@ -50,7 +69,7 @@ export function Scoreboard({
                   {battingCode}
                 </span>
                 <span className="font-display text-[32px] leading-none font-extrabold tracking-tight text-chalk tnum">
-                  {match.score.runs}/{match.score.wickets}
+                  <ScoreDigitRoll value={match.score.runs} />/<ScoreDigitRoll value={match.score.wickets} />
                 </span>
                 <span className="font-mono text-[12px] text-muted tnum">
                   ({match.score.overs}) · CRR {match.score.runRate.toFixed(2)}
@@ -64,6 +83,7 @@ export function Scoreboard({
               balls={currentOverBalls}
               nextPredictableOver={match.nextPredictableOver}
               compact
+              animateSeq={lastLiveSlotSeq}
             />
           </div>
         ) : (
@@ -92,9 +112,9 @@ export function Scoreboard({
                 </p>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <h1 className="font-display text-[68px] leading-[0.84] font-black tracking-tight text-chalk tnum">
-                    {match.score.runs}
+                    <ScoreDigitRoll value={match.score.runs} />
                     <span className="text-muted/70">/</span>
-                    {match.score.wickets}
+                    <ScoreDigitRoll value={match.score.wickets} />
                   </h1>
                   <div className="flex flex-col justify-end pb-1">
                     <span className="font-mono text-[15px] leading-tight font-semibold text-chalk tnum">
@@ -112,7 +132,7 @@ export function Scoreboard({
                   Run rate
                 </p>
                 <p className="font-display text-[36px] leading-[0.9] font-extrabold text-signal tnum">
-                  {match.score.runRate.toFixed(2)}
+                  <ScoreDigitRoll value={match.score.runRate.toFixed(2)} />
                 </p>
               </div>
             </div>
@@ -156,6 +176,7 @@ export function Scoreboard({
                 overNumber={match.over}
                 balls={currentOverBalls}
                 nextPredictableOver={match.nextPredictableOver}
+                animateSeq={lastLiveSlotSeq}
               />
             </div>
           </>
