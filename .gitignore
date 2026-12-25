@@ -5,3 +5,7 @@ graphify-out/
 .agents/
 skills-lock.json
 
+
+.env
+.env.*
+!.env.example
