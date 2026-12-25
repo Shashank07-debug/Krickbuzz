@@ -16,7 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class CommentaryService {
 
-    private static final int BATCH_SIZE = 5;
+    private static final int BATCH_SIZE = 10;
     private static final Pattern NUMBERED = Pattern.compile("(?m)^\\s*(\\d+)\\s*[:.)]\\s*(.+)$");
 
     private final ExecutorService worker = Executors.newVirtualThreadPerTaskExecutor();
