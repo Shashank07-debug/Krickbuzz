@@ -6,11 +6,15 @@ import { useMotionStore } from '../stores/useMotionStore';
 import { OverStrip } from './OverStrip';
 import { ScoreDigitRoll } from './ScoreDigitRoll';
 
+export type ScoreboardMode = 'flow' | 'sticky' | 'fixed-overlay';
+
 interface ScoreboardProps {
   match: MatchView;
   currentOverBalls: BallView[];
   connectionState: ConnectionState;
   collapsed: boolean;
+  mode?: ScoreboardMode;
+  overlayVisible?: boolean;
   isCached?: boolean;
   onOpenPredict?: () => void;
 }
@@ -31,6 +35,8 @@ export function Scoreboard({
   currentOverBalls,
   connectionState,
   collapsed,
+  mode = 'sticky',
+  overlayVisible = true,
   isCached = false,
   onOpenPredict,
 }: ScoreboardProps) {
@@ -51,16 +57,25 @@ export function Scoreboard({
     return () => cancelAnimationFrame(raf);
   }, [scoreboardShakeTick]);
 
+  const isFixedOverlay = mode === 'fixed-overlay';
+  const Wrapper = isFixedOverlay ? 'div' : 'header';
+  const positionClasses = isFixedOverlay
+    ? 'crease-rule kb-compact-overlay bg-pitch/95 backdrop-blur-sm'
+    : mode === 'flow'
+      ? 'crease-rule bg-pitch/95 pt-3 pb-3'
+      : `crease-rule sticky top-0 z-30 bg-pitch/95 backdrop-blur-sm ${collapsed ? 'pt-2 pb-2.5' : 'pt-3 pb-3'}`;
+
   return (
-    <header
+    <Wrapper
+      data-visible={isFixedOverlay ? (overlayVisible ? 'true' : 'false') : undefined}
+      aria-hidden={isFixedOverlay && !overlayVisible ? true : undefined}
       onAnimationEnd={(e) => {
         if (e.animationName === 'kb-scoreboard-shake') {
           setShaking(false);
         }
       }}
       className={[
-        'crease-rule sticky top-0 z-30 bg-pitch/95 backdrop-blur-sm',
-        collapsed ? 'pt-2 pb-2.5' : 'pt-3 pb-3',
+        positionClasses,
         shaking ? 'kb-scoreboard-shake' : '',
       ].join(' ')}
     >
@@ -201,7 +216,7 @@ export function Scoreboard({
           </>
         )}
       </div>
-    </header>
+    </Wrapper>
   );
 }
 

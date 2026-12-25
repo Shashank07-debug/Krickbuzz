@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowClockwise,
@@ -49,7 +49,8 @@ export function MatchPage() {
   const { id = 'demo' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<MatchTab>(() => parseTab(searchParams.get('tab')));
-  const [scrolled, setScrolled] = useState(false);
+  const [showCompactOverlay, setShowCompactOverlay] = useState(false);
+  const scoreboardSentinelRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = useReducedMotion();
 
   const user = useAuthStore((s) => s.user);
@@ -121,19 +122,32 @@ export function MatchPage() {
   const toggleSound = useMotionStore((s) => s.toggleSound);
   const toggleVibration = useMotionStore((s) => s.toggleVibration);
 
-  useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 96);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   const match = useStressFixture ? devFixture?.match ?? null : liveMatch;
   const balls = useStressFixture ? devFixture?.balls ?? [] : liveBalls;
   const summary = useStressFixture ? devFixture?.summary ?? null : liveSummary;
   const effectiveConn = useStressFixture ? 'preview' : connectionState;
+
+  useEffect(() => {
+    if (activeTab !== 'feed' || !match) {
+      setShowCompactOverlay(false);
+      return;
+    }
+    const sentinel = scoreboardSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') {
+      setShowCompactOverlay(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setShowCompactOverlay(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [activeTab, match !== null]);
 
   const currentOverBalls = useMemo(() => {
     if (!match) return [];
@@ -266,14 +280,38 @@ export function MatchPage() {
       )}
 
       {match ? (
-        <Scoreboard
-          match={match}
-          currentOverBalls={currentOverBalls}
-          connectionState={effectiveConn}
-          collapsed={scrolled || activeTab !== 'feed'}
-          isCached={isCachedSnapshot}
-          onOpenPredict={() => handleSelectTab('predict')}
-        />
+        activeTab === 'feed' ? (
+          <>
+            <Scoreboard
+              match={match}
+              currentOverBalls={currentOverBalls}
+              connectionState={effectiveConn}
+              collapsed={false}
+              mode="flow"
+              isCached={isCachedSnapshot}
+              onOpenPredict={() => handleSelectTab('predict')}
+            />
+            <div ref={scoreboardSentinelRef} className="h-0 w-full" aria-hidden="true" />
+            <Scoreboard
+              match={match}
+              currentOverBalls={currentOverBalls}
+              connectionState={effectiveConn}
+              collapsed
+              mode="fixed-overlay"
+              overlayVisible={showCompactOverlay}
+              isCached={isCachedSnapshot}
+            />
+          </>
+        ) : (
+          <Scoreboard
+            match={match}
+            currentOverBalls={currentOverBalls}
+            connectionState={effectiveConn}
+            collapsed
+            mode="sticky"
+            isCached={isCachedSnapshot}
+          />
+        )
       ) : (
         <div className="mx-auto w-full max-w-[768px] px-4 py-8">
           {error ? (

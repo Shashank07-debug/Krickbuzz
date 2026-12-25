@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from '@phosphor-icons/react';
 import type { BallView, MatchSummary } from '../types/match';
 import {
@@ -6,7 +6,6 @@ import {
   getBallBadge,
   groupBallsByOverNewestFirst,
   type BallTone,
-  type OverGroup,
 } from '../lib/ballFormat';
 
 interface BallFeedProps {
@@ -23,152 +22,79 @@ const CHIP_TONE_CLASSES: Record<BallTone, string> = {
   extra: 'bg-info/15 border border-dashed border-info text-info font-semibold',
 };
 
-type FeedRow =
-  | { kind: 'over-header'; key: string; group: OverGroup; estHeight: number }
-  | { kind: 'ball'; key: string; ball: BallView; estHeight: number }
-  | { kind: 'summary'; key: string; summary: MatchSummary; estHeight: number };
+export const MAX_RENDERED_BALLS = 150;
+export const NEW_BALLS_SCROLL_THRESHOLD = 140;
 
-const OVERSCAN_PX = 420;
-const NEW_BALLS_SCROLL_THRESHOLD = 140;
+interface FrozenSnapshot {
+  balls: BallView[];
+  summary: MatchSummary | null;
+}
 
 export function BallFeed({ balls, summary }: BallFeedProps) {
-  const overGroups = useMemo(() => groupBallsByOverNewestFirst(balls), [balls]);
-  const rows = useMemo<FeedRow[]>(() => {
-    const out: FeedRow[] = [];
-    for (const group of overGroups) {
-      const firstSeq = group.balls[0]?.seq ?? 0;
-      out.push({
-        kind: 'over-header',
-        key: `hdr-${group.innings}-${group.over}-${firstSeq}`,
-        group,
-        estHeight: 46,
-      });
-      for (let i = group.balls.length - 1; i >= 0; i--) {
-        const ball = group.balls[i];
-        if (!ball) continue;
-        out.push({
-          kind: 'ball',
-          key: `ball-${ball.seq}`,
-          ball,
-          estHeight: ball.wicket ? 116 : 86,
-        });
-      }
-    }
-    if (summary) {
-      out.push({
-        kind: 'summary',
-        key: `summary-${summary.innings}`,
-        summary,
-        estHeight: 168,
-      });
-    }
-    return out;
-  }, [overGroups, summary]);
+  const latestBallsRef = useRef<BallView[]>(balls);
+  const latestSummaryRef = useRef<MatchSummary | null>(summary);
+  latestBallsRef.current = balls;
+  latestSummaryRef.current = summary;
 
-  // "New balls" pill tracking when fan scrolls down into earlier overs
-  const [scrolledAway, setScrolledAway] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const lastSeenMaxSeqRef = useRef<number>(balls[balls.length - 1]?.seq ?? 0);
+  const [frozen, setFrozen] = useState<FrozenSnapshot | null>(null);
+  const scrolledAwayRef = useRef(false);
 
+  // Flip frozen snapshot strictly when crossing the scroll threshold (zero per-pixel re-renders)
   useEffect(() => {
-    const newestSeq = balls[balls.length - 1]?.seq ?? 0;
-    const prevMax = lastSeenMaxSeqRef.current;
+    const syncScrollState = () => {
+      const away = window.scrollY > NEW_BALLS_SCROLL_THRESHOLD;
+      if (away === scrolledAwayRef.current) return;
+      scrolledAwayRef.current = away;
 
-    if (newestSeq < prevMax) {
-      // Simulator restart — reset unread counter
-      lastSeenMaxSeqRef.current = newestSeq;
-      setUnreadCount(0);
+      if (away) {
+        // Freeze the exact visible balls and commentary snapshot so neither prepends
+        // nor async commentary replacements can move the reading position (incl. iOS Safari).
+        setFrozen({
+          balls: latestBallsRef.current.slice(-MAX_RENDERED_BALLS),
+          summary: latestSummaryRef.current,
+        });
+      } else {
+        setFrozen(null);
+      }
+    };
+
+    syncScrollState();
+    window.addEventListener('scroll', syncScrollState, { passive: true });
+    return () => window.removeEventListener('scroll', syncScrollState);
+  }, []);
+
+  // Reset frozen snapshot cleanly on simulator restart (seq going backwards) or empty match reset
+  useEffect(() => {
+    if (!frozen) return;
+    if (balls.length === 0) {
+      setFrozen(null);
       return;
     }
-
-    if (newestSeq > prevMax) {
-      const added = balls.reduce((acc, b) => (b.seq > prevMax ? acc + 1 : acc), 0);
-      lastSeenMaxSeqRef.current = newestSeq;
-      if (scrolledAway && prevMax > 0) {
-        setUnreadCount((c) => c + added);
-      }
+    const frozenMaxSeq = frozen.balls[frozen.balls.length - 1]?.seq ?? 0;
+    const liveMaxSeq = balls[balls.length - 1]?.seq ?? 0;
+    if (liveMaxSeq < frozenMaxSeq) {
+      setFrozen(null);
     }
-  }, [balls, scrolledAway]);
+  }, [balls, frozen]);
 
-  // Window-scroll virtualisation with ResizeObserver height cache
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const heightsRef = useRef<Map<string, number>>(new Map());
-  const [version, setVersion] = useState(0);
-  const [viewport, setViewport] = useState<{ scrollY: number; height: number; top: number }>({
-    scrollY: 0,
-    height: typeof window === 'undefined' ? 844 : window.innerHeight,
-    top: 0,
-  });
+  const pendingNewCount = useMemo(() => {
+    if (!frozen) return 0;
+    const frozenMaxSeq = frozen.balls[frozen.balls.length - 1]?.seq ?? 0;
+    if (frozenMaxSeq <= 0) return balls.length;
+    return balls.reduce((acc, b) => (b.seq > frozenMaxSeq ? acc + 1 : acc), 0);
+  }, [balls, frozen]);
 
-  const updateViewport = useCallback(() => {
-    const el = containerRef.current;
-    const scrollY = window.scrollY;
-    const top = el ? el.getBoundingClientRect().top + scrollY : 0;
-    setViewport({ scrollY, height: window.innerHeight, top });
-    const away = scrollY > NEW_BALLS_SCROLL_THRESHOLD;
-    setScrolledAway(away);
-    if (!away) {
-      setUnreadCount(0);
-    }
-  }, []);
+  const displayBalls = useMemo(
+    () => (frozen ? frozen.balls : balls.slice(-MAX_RENDERED_BALLS)),
+    [balls, frozen]
+  );
+  const displaySummary = frozen ? frozen.summary : summary;
+  const overGroups = useMemo(() => groupBallsByOverNewestFirst(displayBalls), [displayBalls]);
 
-  useEffect(() => {
-    updateViewport();
-    window.addEventListener('scroll', updateViewport, { passive: true });
-    window.addEventListener('resize', updateViewport, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateViewport);
-      window.removeEventListener('resize', updateViewport);
-    };
-  }, [updateViewport]);
-
-  const measureRef = useCallback((key: string, node: HTMLElement | null) => {
-    if (!node) return;
-    const rectHeight = Math.ceil(node.getBoundingClientRect().height);
-    if (rectHeight > 0 && heightsRef.current.get(key) !== rectHeight) {
-      heightsRef.current.set(key, rectHeight);
-      setVersion((v) => v + 1);
-    }
-  }, []);
-
-  const layout = useMemo(() => {
-    void version;
-    const offsets: number[] = [];
-    const sizes: number[] = [];
-    let cursor = 0;
-    for (const row of rows) {
-      offsets.push(cursor);
-      const h = heightsRef.current.get(row.key) ?? row.estHeight;
-      sizes.push(h);
-      cursor += h;
-    }
-    return { offsets, sizes, totalHeight: cursor };
-  }, [rows, version]);
-
-  const relTop = Math.max(0, viewport.scrollY - viewport.top - OVERSCAN_PX);
-  const relBottom = viewport.scrollY - viewport.top + viewport.height + OVERSCAN_PX;
-
-  let startIdx = 0;
-  while (
-    startIdx < rows.length &&
-    (layout.offsets[startIdx] ?? 0) + (layout.sizes[startIdx] ?? 0) < relTop
-  ) {
-    startIdx++;
-  }
-  let endIdx = startIdx;
-  while (endIdx < rows.length && (layout.offsets[endIdx] ?? 0) <= relBottom) {
-    endIdx++;
-  }
-
-  const topPad = layout.offsets[startIdx] ?? 0;
-  const lastEndOffset =
-    endIdx < rows.length ? (layout.offsets[endIdx] ?? layout.totalHeight) : layout.totalHeight;
-  const bottomPad = Math.max(0, layout.totalHeight - lastEndOffset);
-  const visibleRows = rows.slice(startIdx, endIdx);
-
-  const jumpToLive = () => {
-    setUnreadCount(0);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const applyNewBallsAndJumpToTop = () => {
+    scrolledAwayRef.current = false;
+    setFrozen(null);
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   if (overGroups.length === 0) {
@@ -183,35 +109,34 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
   }
 
   return (
-    <div ref={containerRef} className="relative mx-auto w-full max-w-[768px] px-4 pt-3 pb-28">
-      {unreadCount > 0 && (
-        <div className="pointer-events-none fixed right-0 bottom-[76px] left-0 z-30 flex justify-center px-4">
+    <div className="relative mx-auto w-full max-w-[768px] px-4 pt-3 pb-28">
+      {pendingNewCount > 0 && (
+        <div className="pointer-events-none fixed right-0 bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 z-30 flex justify-center px-4">
           <button
             type="button"
-            onClick={jumpToLive}
+            onClick={applyNewBallsAndJumpToTop}
             aria-live="polite"
             className="pressable pointer-events-auto inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-signal bg-pitch/95 px-4 font-mono text-[12px] font-bold text-signal shadow-lg shadow-pitch/80"
           >
             <ArrowUp size={14} weight="bold" aria-hidden="true" />
             <span>
-              {unreadCount} new {unreadCount === 1 ? 'ball' : 'balls'}
+              {pendingNewCount} new {pendingNewCount === 1 ? 'ball' : 'balls'}
             </span>
           </button>
         </div>
       )}
 
-      <div style={{ height: topPad }} aria-hidden="true" />
-
-      <section aria-label="Ball-by-ball commentary" aria-busy="false">
-        {visibleRows.map((row) => {
-          if (row.kind === 'over-header') {
-            const { group } = row;
-            return (
-              <div
-                key={row.key}
-                ref={(el) => measureRef(row.key, el)}
-                className="pt-3"
-              >
+      <section
+        aria-label="Ball-by-ball commentary"
+        aria-busy="false"
+        style={{ overflowAnchor: 'auto' }}
+      >
+        {overGroups.map((group) => {
+          const firstSeq = group.balls[0]?.seq ?? 0;
+          const headerKey = `hdr-${group.innings}-${group.over}-${firstSeq}`;
+          return (
+            <div key={headerKey}>
+              <div className="kb-feed-over-header pt-3">
                 <div className="flex items-center justify-between gap-2 border-y border-line bg-surface px-3 py-2">
                   <div className="flex min-w-0 items-baseline gap-2">
                     <h2 className="shrink-0 font-display text-[22px] leading-none font-extrabold tracking-tight text-chalk uppercase">
@@ -236,111 +161,102 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
                   </div>
                 </div>
               </div>
-            );
-          }
 
-          if (row.kind === 'summary') {
-            const { summary: s } = row;
-            return (
-              <div
-                key={row.key}
-                ref={(el) => measureRef(row.key, el)}
-                className="pt-4"
-              >
-                <aside
-                  aria-label={`Innings ${s.innings} summary`}
-                  className="border border-line bg-surface p-4"
-                >
-                  <p className="font-mono text-[11px] font-semibold tracking-wider text-signal uppercase">
-                    Last completed innings · Inn {s.innings}
-                  </p>
-                  <p className="mt-1.5 text-[14px] leading-relaxed text-chalk/90">
-                    {s.summary}
-                  </p>
-                  <ul className="mt-2.5 flex flex-col gap-1 border-t border-line pt-2.5 font-mono text-[11px] text-muted">
-                    {s.highlights.map((item, idx) => (
-                      <li key={`${idx}-${item}`} className="tnum">
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </aside>
-              </div>
-            );
-          }
+              {[...group.balls].reverse().map((ball) => {
+                const badge = getBallBadge(ball);
+                const isBoundaryOrWicket =
+                  ball.wicket || ball.runsBat === 4 || ball.runsBat === 6;
 
-          const { ball } = row;
-          const badge = getBallBadge(ball);
-          const isBoundaryOrWicket =
-            ball.wicket || ball.runsBat === 4 || ball.runsBat === 6;
-
-          return (
-            <article
-              key={row.key}
-              ref={(el) => measureRef(row.key, el)}
-              data-seq={ball.seq}
-              className={[
-                'flex items-start gap-3 border-b border-line px-1 py-3',
-                ball.wicket ? 'bg-wicket/8' : '',
-              ].join(' ')}
-            >
-              <div className="flex w-12 shrink-0 flex-col items-center gap-1 pt-0.5">
-                <span
-                  className={[
-                    'inline-flex h-8 min-w-8 items-center justify-center rounded-sm px-1.5 font-mono text-[12px] tnum',
-                    badge.label.length > 2 ? 'rounded-[8px] text-[10px]' : '',
-                    CHIP_TONE_CLASSES[badge.tone],
-                  ].join(' ')}
-                  aria-label={badge.ariaLabel}
-                >
-                  {badge.label}
-                </span>
-                <span className="font-mono text-[10px] text-muted tnum">
-                  {ballOverLabel(ball)}
-                </span>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <p
-                  className={[
-                    'text-[14px] leading-snug wrap-anywhere',
-                    isBoundaryOrWicket
-                      ? 'font-semibold text-chalk'
-                      : 'font-normal text-chalk/90',
-                  ].join(' ')}
-                >
-                  {ball.commentary ??
-                    `${ball.bowler} to ${ball.batter} — awaiting commentary`}
-                </p>
-
-                {ball.wicket && ball.dismissed && (
-                  <p className="mt-1 font-mono text-[11px] leading-snug break-words">
-                    <span className="font-semibold text-wicket">OUT</span>
-                    <span className="mx-1.5 text-line-strong">·</span>
-                    <span className="font-semibold text-chalk">{ball.dismissed}</span>
-                    {ball.wicketType && (
-                      <span className="ml-1.5 text-muted uppercase">
-                        ({ball.wicketType.replace('_', ' ')})
+                return (
+                  <article
+                    key={`ball-${ball.seq}`}
+                    data-seq={ball.seq}
+                    className={[
+                      'kb-feed-item flex items-start gap-3 border-b border-line px-1 py-3',
+                      ball.wicket ? 'bg-wicket/8' : '',
+                    ].join(' ')}
+                  >
+                    <div className="flex w-12 shrink-0 flex-col items-center gap-1 pt-0.5">
+                      <span
+                        className={[
+                          'inline-flex h-8 min-w-8 items-center justify-center rounded-sm px-1.5 font-mono text-[12px] tnum',
+                          badge.label.length > 2 ? 'rounded-[8px] text-[10px]' : '',
+                          CHIP_TONE_CLASSES[badge.tone],
+                        ].join(' ')}
+                        aria-label={badge.ariaLabel}
+                      >
+                        {badge.label}
                       </span>
-                    )}
-                  </p>
-                )}
+                      <span className="font-mono text-[10px] text-muted tnum">
+                        {ballOverLabel(ball)}
+                      </span>
+                    </div>
 
-                <div className="mt-1 flex items-baseline justify-between gap-3 font-mono text-[11px] text-muted">
-                  <span className="min-w-0 break-words">
-                    {ball.batter} · {ball.bowler}
-                  </span>
-                  <span className="shrink-0 text-right text-chalk/80 tnum">
-                    {ball.score.runs}/{ball.score.wickets}
-                  </span>
-                </div>
-              </div>
-            </article>
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={[
+                          'text-[14px] leading-snug wrap-anywhere',
+                          isBoundaryOrWicket
+                            ? 'font-semibold text-chalk'
+                            : 'font-normal text-chalk/90',
+                        ].join(' ')}
+                      >
+                        {ball.commentary ??
+                          `${ball.bowler} to ${ball.batter} — awaiting commentary`}
+                      </p>
+
+                      {ball.wicket && ball.dismissed && (
+                        <p className="mt-1 font-mono text-[11px] leading-snug break-words">
+                          <span className="font-semibold text-wicket">OUT</span>
+                          <span className="mx-1.5 text-line-strong">·</span>
+                          <span className="font-semibold text-chalk">{ball.dismissed}</span>
+                          {ball.wicketType && (
+                            <span className="ml-1.5 text-muted uppercase">
+                              ({ball.wicketType.replace('_', ' ')})
+                            </span>
+                          )}
+                        </p>
+                      )}
+
+                      <div className="mt-1 flex items-baseline justify-between gap-3 font-mono text-[11px] text-muted">
+                        <span className="min-w-0 break-words">
+                          {ball.batter} · {ball.bowler}
+                        </span>
+                        <span className="shrink-0 text-right text-chalk/80 tnum">
+                          {ball.score.runs}/{ball.score.wickets}
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           );
         })}
-      </section>
 
-      <div style={{ height: bottomPad }} aria-hidden="true" />
+        {displaySummary && (
+          <div className="kb-feed-summary pt-4">
+            <aside
+              aria-label={`Innings ${displaySummary.innings} summary`}
+              className="border border-line bg-surface p-4"
+            >
+              <p className="font-mono text-[11px] font-semibold tracking-wider text-signal uppercase">
+                Last completed innings · Inn {displaySummary.innings}
+              </p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-chalk/90">
+                {displaySummary.summary}
+              </p>
+              <ul className="mt-2.5 flex flex-col gap-1 border-t border-line pt-2.5 font-mono text-[11px] text-muted">
+                {displaySummary.highlights.map((item, idx) => (
+                  <li key={`${idx}-${item}`} className="tnum">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
