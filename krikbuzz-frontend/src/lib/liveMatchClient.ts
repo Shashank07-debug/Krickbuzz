@@ -23,6 +23,7 @@ import { useMatchStore, type MatchStoreState } from '../stores/useMatchStore';
 import { useMotionStore } from '../stores/useMotionStore';
 import { useChatStore } from '../stores/useChatStore';
 import { usePredictionStore } from '../stores/usePredictionStore';
+import { readLastScorecard } from './scorecardCache';
 
 export interface WebSocketLike {
   readonly readyState: number;
@@ -194,8 +195,14 @@ export class LiveMatchClient {
     }
 
     if (!this.isOnline()) {
-      this.getStore().setConnectionState('offline');
-      this.getStore().setError('You appear to be offline. Waiting for network connection.');
+      const cached = readLastScorecard(matchId);
+      if (cached) {
+        this.getStore().applyCachedSnapshot(cached);
+        this.getStore().setError(null);
+      } else {
+        this.getStore().setConnectionState('offline');
+        this.getStore().setError('You appear to be offline. Waiting for network connection.');
+      }
       return;
     }
 
@@ -245,8 +252,18 @@ export class LiveMatchClient {
         return;
       }
       if (!this.isOnline()) {
+        const cached = readLastScorecard(matchId);
+        if (cached && !this.getStore().match) {
+          this.getStore().applyCachedSnapshot(cached);
+          this.getStore().setError(null);
+          return;
+        }
         this.getStore().setConnectionState('offline');
       } else {
+        const cached = readLastScorecard(matchId);
+        if (cached && !this.getStore().match) {
+          this.getStore().applyCachedSnapshot(cached);
+        }
         this.getStore().setConnectionState('reconnecting');
       }
       const message =

@@ -261,3 +261,27 @@ export async function postAskQuestion(
     signal
   );
 }
+
+export type SimCommandType = 'START' | 'PAUSE' | 'INJECT_EVENT';
+export type SimEventType = 'WICKET' | 'FOUR' | 'SIX' | 'WIDE' | 'NO_BALL' | 'DOT';
+
+export interface SimulateRequest {
+  type: SimCommandType;
+  event?: SimEventType;
+}
+
+export async function postSimulate(
+  matchId: string,
+  payload: SimulateRequest,
+  token: string
+): Promise<{ status: string }> {
+  const body =
+    payload.type === 'INJECT_EVENT'
+      ? { type: payload.type, event: payload.event }
+      : { type: payload.type };
+  return apiPost<{ status: string }>(
+    `/api/matches/${encodeURIComponent(matchId)}/simulate`,
+    body,
+    token
+  );
+}

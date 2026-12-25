@@ -8,6 +8,7 @@ import {
   getHighestSeq,
   isNewLoopStart,
 } from '../lib/ballStoreLogic';
+import { saveLastScorecard, type CachedScorecard } from '../lib/scorecardCache';
 
 export interface IngestBallResult {
   accepted: boolean;
@@ -35,6 +36,7 @@ export interface MatchStoreState {
   leaderboard: LeaderboardRow[];
   lastScoredOver: OverScoredMessage | null;
   connectionState: ConnectionState;
+  isCachedSnapshot: boolean;
   slowWake: boolean;
   isLoading: boolean;
   error: string | null;
@@ -54,6 +56,7 @@ export interface MatchStoreState {
     summary: MatchSummary | null,
     nowMs: number
   ) => { highestLoadedSeq: number };
+  applyCachedSnapshot: (snapshot: CachedScorecard) => void;
   setMatchMeta: (match: MatchView, nowMs: number) => void;
   ingestBall: (ball: BallView, nowMs: number) => IngestBallResult;
   ingestBallsBatch: (balls: BallView[], nowMs: number) => { added: number; duplicates: number };
@@ -97,6 +100,7 @@ const initialData = {
   leaderboard: [] as LeaderboardRow[],
   lastScoredOver: null as OverScoredMessage | null,
   connectionState: 'connecting' as ConnectionState,
+  isCachedSnapshot: false,
   slowWake: false,
   isLoading: true,
   error: null as string | null,
@@ -175,6 +179,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       balls: sortedLoopBalls,
       maxSeenSeq,
       summary: summary ?? state.summary,
+      isCachedSnapshot: false,
       isLoading: false,
       slowWake: false,
       error: null,
@@ -182,30 +187,65 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       lastSeqChangedAt: state.lastSeqChangedAt ?? nowMs,
     });
 
+    saveLastScorecard(match.id, resolvedMatch, sortedLoopBalls, summary ?? state.summary, nowMs);
+
     return { highestLoadedSeq };
+  },
+
+  applyCachedSnapshot: (snapshot) => {
+    const loopMap: Record<number, BallView> = {};
+    for (const b of snapshot.balls) {
+      loopMap[b.seq] = b;
+    }
+    const sorted = filterToLatestLoop([...snapshot.balls].sort((a, b) => a.seq - b.seq));
+    const maxSeq = getHighestSeq(sorted) ?? snapshot.match.lastSeq;
+    set({
+      matchId: snapshot.matchId,
+      match: snapshot.match,
+      ballsBySeq: loopMap,
+      balls: sorted,
+      summary: snapshot.summary,
+      maxSeenSeq: maxSeq,
+      connectionState: 'offline',
+      isCachedSnapshot: true,
+      isLoading: false,
+      slowWake: false,
+      lastUpdatedAt: snapshot.savedAt,
+    });
   },
 
   setMatchMeta: (incoming, nowMs) => {
     const state = get();
     if (!state.match) {
-      set({ match: incoming, maxSeenSeq: Math.max(state.maxSeenSeq, incoming.lastSeq), lastUpdatedAt: nowMs });
+      set({
+        match: incoming,
+        maxSeenSeq: Math.max(state.maxSeenSeq, incoming.lastSeq),
+        lastUpdatedAt: nowMs,
+        isCachedSnapshot: false,
+      });
+      saveLastScorecard(state.matchId ?? incoming.id, incoming, state.balls, state.summary, nowMs);
       return;
     }
     const latestBall = state.balls[state.balls.length - 1];
     const keepBallScore = latestBall !== undefined && latestBall.seq > incoming.lastSeq;
+    const nextMatch = keepBallScore
+      ? {
+          ...incoming,
+          innings: latestBall.innings,
+          over: latestBall.over,
+          lastSeq: latestBall.seq,
+          score: latestBall.score,
+        }
+      : incoming;
     set({
-      match: keepBallScore
-        ? {
-            ...incoming,
-            innings: latestBall.innings,
-            over: latestBall.over,
-            lastSeq: latestBall.seq,
-            score: latestBall.score,
-          }
-        : incoming,
+      match: nextMatch,
       maxSeenSeq: Math.max(state.maxSeenSeq, incoming.lastSeq),
       lastUpdatedAt: nowMs,
+      isCachedSnapshot: false,
     });
+    if (state.matchId) {
+      saveLastScorecard(state.matchId, nextMatch, state.balls, state.summary, nowMs);
+    }
   },
 
   ingestBall: (incoming, nowMs) => {
@@ -314,10 +354,14 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       match: nextMatch,
       summary: nextSummary,
       maxSeenSeq: nextMaxSeq,
+      isCachedSnapshot: false,
       lastUpdatedAt: nowMs,
       lastSeqChangedAt: hydrated.seq > state.maxSeenSeq ? nowMs : state.lastSeqChangedAt,
       loopResetCount: loopReset ? state.loopResetCount + 1 : state.loopResetCount,
     });
+    if (state.matchId && nextMatch) {
+      saveLastScorecard(state.matchId, nextMatch, nextBalls, nextSummary, nowMs);
+    }
 
     return {
       accepted: true,
@@ -376,6 +420,9 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       lastUpdatedAt: nowMs,
       lastSeqChangedAt: nextMax > state.maxSeenSeq ? nowMs : state.lastSeqChangedAt,
     });
+    if (added > 0 && state.matchId && nextMatch) {
+      saveLastScorecard(state.matchId, nextMatch, nextBalls, state.summary, nowMs);
+    }
 
     return { added, duplicates };
   },
@@ -423,7 +470,13 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
     return { seqWentBackwards: false, gapSince: null };
   },
 
-  ingestSummary: (summary) => set({ summary }),
+  ingestSummary: (summary) => {
+    const state = get();
+    set({ summary });
+    if (state.matchId && state.match) {
+      saveLastScorecard(state.matchId, state.match, state.balls, summary, state.lastUpdatedAt ?? Date.now());
+    }
+  },
   ingestLeaderboard: (rows) => set({ leaderboard: rows }),
   ingestOverScored: (msg) => set({ lastScoredOver: msg }),
   setConnectionState: (connectionState) => set({ connectionState }),

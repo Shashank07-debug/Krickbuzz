@@ -11,6 +11,7 @@ interface ScoreboardProps {
   currentOverBalls: BallView[];
   connectionState: ConnectionState;
   collapsed: boolean;
+  isCached?: boolean;
 }
 
 const CONNECTION_META: Record<
@@ -29,12 +30,14 @@ export function Scoreboard({
   currentOverBalls,
   connectionState,
   collapsed,
+  isCached = false,
 }: ScoreboardProps) {
   const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
   const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
   const battingCode = getTeamInitials(battingTeam);
   const conn = CONNECTION_META[connectionState];
   const isPaused = match.status === 'PAUSED';
+  const showAsCached = isCached || connectionState === 'offline';
   const lastLiveSlotSeq = useMotionStore((s) => s.lastLiveSlotSeq);
   const scoreboardShakeTick = useMotionStore((s) => s.scoreboardShakeTick);
   const [shaking, setShaking] = useState(false);
@@ -75,7 +78,12 @@ export function Scoreboard({
                   ({match.score.overs}) · {match.score.runRate.toFixed(1)}
                 </span>
               </div>
-              <StatusBadge isPaused={isPaused} conn={conn} connectionState={connectionState} />
+              <StatusBadge
+                isPaused={isPaused}
+                isCached={showAsCached}
+                conn={conn}
+                connectionState={connectionState}
+              />
             </div>
             <OverStrip
               innings={match.innings}
@@ -91,7 +99,10 @@ export function Scoreboard({
           <>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
-                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-signal" aria-hidden="true" />
+                <span
+                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${showAsCached ? 'bg-muted' : 'bg-signal'}`}
+                  aria-hidden="true"
+                />
                 <span className="truncate font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
                   Inn {match.innings}
                 </span>
@@ -102,7 +113,12 @@ export function Scoreboard({
                   vs {bowlingTeam}
                 </span>
               </div>
-              <StatusBadge isPaused={isPaused} conn={conn} connectionState={connectionState} />
+              <StatusBadge
+                isPaused={isPaused}
+                isCached={showAsCached}
+                conn={conn}
+                connectionState={connectionState}
+              />
             </div>
 
             <div className="mt-1.5 flex items-end justify-between gap-3">
@@ -188,16 +204,22 @@ export function Scoreboard({
 
 function StatusBadge({
   isPaused,
+  isCached,
   conn,
   connectionState,
 }: {
   isPaused: boolean;
+  isCached: boolean;
   conn: { label: string; dotClass: string; textClass: string };
   connectionState: ConnectionState;
 }) {
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      {isPaused ? (
+      {isCached ? (
+        <span className="inline-flex items-center gap-1 rounded-sm border border-line-strong bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
+          Cached
+        </span>
+      ) : isPaused ? (
         <span className="inline-flex items-center gap-1 rounded-sm border border-six/60 bg-six/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-six uppercase">
           <Pause size={10} weight="fill" aria-hidden="true" />
           Paused

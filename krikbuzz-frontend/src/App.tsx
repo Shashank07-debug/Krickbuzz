@@ -1,11 +1,13 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { MatchPage } from './pages/MatchPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { PwaUpdatePrompt } from './components/PwaUpdatePrompt';
 import { useAuthStore } from './stores/useAuthStore';
+
+const LazyAdminPage = lazy(() => import('./pages/AdminPage'));
 
 export function App() {
   const verifySession = useAuthStore((s) => s.verifySession);
@@ -28,15 +30,21 @@ export function App() {
           <Route
             path="/admin"
             element={
-              <PlaceholderPage
-                title="Match control"
-                detail="Admin simulator controls (START, PAUSE, INJECT_EVENT) land in Phase 6."
-              />
+              <Suspense
+                fallback={
+                  <main className="mx-auto flex min-h-dvh max-w-[480px] items-center justify-center px-4 font-mono text-[12px] text-muted">
+                    Loading match control...
+                  </main>
+                }
+              >
+                <LazyAdminPage />
+              </Suspense>
             }
           />
           <Route path="*" element={<Navigate to="/match/demo" replace />} />
         </Routes>
       </div>
+      <PwaUpdatePrompt />
     </>
   );
 }

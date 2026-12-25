@@ -27,9 +27,11 @@ import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
 import { PredictTab } from '../components/tabs/PredictTab';
 import { ChatTab } from '../components/tabs/ChatTab';
 import { AskTab } from '../components/tabs/AskTab';
+import { formatLastUpdated } from '../lib/scorecardCache';
 
-// Lazy-load GSAP motion overlays so initial JS stays slim
+// Lazy-load GSAP motion overlays and Stats tab so initial JS stays slim
 const LazyMatchEffects = lazy(() => import('../components/effects/MatchEffects'));
+const LazyStatsTab = lazy(() => import('../components/tabs/StatsTab'));
 
 // Lazy-load dev-only effects trigger panel (stripped from production builds)
 const LazyDevPanel = import.meta.env.DEV
@@ -106,6 +108,8 @@ export function MatchPage() {
   const liveBalls = useMatchStore((s) => s.balls);
   const liveSummary = useMatchStore((s) => s.summary);
   const connectionState = useMatchStore((s) => s.connectionState);
+  const isCachedSnapshot = useMatchStore((s) => s.isCachedSnapshot);
+  const lastUpdatedAt = useMatchStore((s) => s.lastUpdatedAt);
   const slowWake = useMatchStore((s) => s.slowWake);
   const isLoading = useMatchStore((s) => s.isLoading);
   const error = useMatchStore((s) => s.error);
@@ -235,16 +239,20 @@ export function MatchPage() {
         </div>
       )}
 
-      {!useStressFixture && connectionState === 'offline' && match && (
+      {!useStressFixture && (connectionState === 'offline' || isCachedSnapshot) && match && (
         <div
           role="status"
           aria-live="polite"
           className="border-b border-wicket/50 bg-wicket/15 px-4 py-2"
         >
           <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-chalk">
-              <WifiSlash size={13} weight="bold" className="text-wicket" aria-hidden="true" />
-              Offline — showing last received score
+            <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-medium text-chalk">
+              <WifiSlash size={13} weight="bold" className="shrink-0 text-wicket" aria-hidden="true" />
+              <span className="truncate">
+                {isCachedSnapshot
+                  ? `Cached · last updated ${formatLastUpdated(lastUpdatedAt)}`
+                  : `Offline · last updated ${formatLastUpdated(lastUpdatedAt)}`}
+              </span>
             </span>
             <button
               type="button"
@@ -263,6 +271,7 @@ export function MatchPage() {
           currentOverBalls={currentOverBalls}
           connectionState={effectiveConn}
           collapsed={scrolled || activeTab !== 'feed'}
+          isCached={isCachedSnapshot}
         />
       ) : (
         <div className="mx-auto w-full max-w-[768px] px-4 py-8">
@@ -316,20 +325,16 @@ export function MatchPage() {
 
         {activeTab === 'ask' && <AskTab matchId={id} />}
 
-        {activeTab === 'stats' && (
-          <div className="mx-auto w-full max-w-[768px] px-4 py-10 pb-28">
-            <div className="border border-line bg-surface p-5">
-              <p className="font-mono text-[11px] font-semibold tracking-wider text-signal uppercase">
-                Stats · upcoming phase
-              </p>
-              <h2 className="mt-1 font-display text-[32px] leading-none font-extrabold text-chalk uppercase">
-                Innings stats
-              </h2>
-              <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                Run worm, over bars, partnership, and last-wicket breakdowns computed from real ball data land in Phase 6.
-              </p>
-            </div>
-          </div>
+        {activeTab === 'stats' && match && (
+          <Suspense
+            fallback={
+              <div className="mx-auto w-full max-w-[768px] px-4 py-8 font-mono text-[12px] text-muted">
+                Loading innings stats...
+              </div>
+            }
+          >
+            <LazyStatsTab balls={balls} summary={summary} innings={match.innings} />
+          </Suspense>
         )}
       </main>
 
