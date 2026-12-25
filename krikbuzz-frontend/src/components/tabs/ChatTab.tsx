@@ -32,7 +32,10 @@ export function ChatTab({ matchId }: ChatTabProps) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const listEndRef = useRef<HTMLDivElement | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const inFlightRef = useRef(false);
+  const stickToBottomRef = useRef(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,16 +53,30 @@ export function ChatTab({ matchId }: ChatTabProps) {
         setError(err instanceof Error ? err.message : 'Could not load chat.');
       });
     return () => controller.abort();
-  }, [matchId, storeMatchId, loaded, resetForMatch, setHistory, setLoading, setError]);
+  }, [matchId, storeMatchId, loaded, resetForMatch, setHistory, setLoading, setError, reloadTick]);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    const el = logRef.current;
+    if (!el || !stickToBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
   }, [messages.length]);
+
+  const handleLogScroll = () => {
+    const el = logRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distanceFromBottom < 48;
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!token || !user || sending) return;
+    if (!token || !user || inFlightRef.current) return;
     setSendError(null);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSendError('You are offline. Reconnect to send chat messages.');
+      return;
+    }
 
     const trimmed = draft.trim();
     if (!trimmed || trimmed.length > MAX_CHAT_LEN) {
@@ -67,6 +84,8 @@ export function ChatTab({ matchId }: ChatTabProps) {
       return;
     }
 
+    inFlightRef.current = true;
+    stickToBottomRef.current = true;
     const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const previousDraft = draft;
     addOptimistic(tempId, user.name, trimmed);
@@ -85,7 +104,7 @@ export function ChatTab({ matchId }: ChatTabProps) {
           return;
         }
         if (err.status === 429 || err.code === 'RATE_LIMITED') {
-          setSendError('Slow down — max 5 messages per 10 seconds. Wait a moment.');
+          setSendError('Too many messages. Max 5 messages per 10 seconds.');
           return;
         }
         if (err.status === 422 || err.code === 'MESSAGE_BLOCKED') {
@@ -94,9 +113,10 @@ export function ChatTab({ matchId }: ChatTabProps) {
         }
         setSendError(err.message);
       } else {
-        setSendError('Could not send message. Please try again.');
+        setSendError('Could not send message. Check your connection and try again.');
       }
     } finally {
+      inFlightRef.current = false;
       setSending(false);
     }
   };
@@ -116,19 +136,30 @@ export function ChatTab({ matchId }: ChatTabProps) {
 
       {/* Messages list — all user names and text rendered strictly as plain text */}
       <div
+        ref={logRef}
+        onScroll={handleLogScroll}
         role="log"
         aria-label="Live fan chat"
-        className="flex min-h-[240px] flex-col gap-2 border border-line bg-surface p-3"
+        className="flex max-h-[46dvh] min-h-[200px] flex-col gap-2 overflow-y-auto overscroll-contain border border-line bg-surface p-3"
       >
         {loading && messages.length === 0 ? (
           <p className="inline-flex items-center gap-2 py-6 text-[13px] text-muted">
             <CircleNotch size={14} weight="bold" className="animate-spin text-signal" aria-hidden="true" />
-            Loading chat...
+            Loading chat
           </p>
         ) : error && messages.length === 0 ? (
-          <p role="alert" className="py-6 text-[13px] text-wicket">
-            {error}
-          </p>
+          <div className="flex flex-col items-start gap-3 py-6">
+            <p role="alert" className="text-[13px] text-wicket">
+              {error}
+            </p>
+            <button
+              type="button"
+              onClick={() => setReloadTick((n) => n + 1)}
+              className="pressable inline-flex min-h-[44px] items-center rounded-sm border border-line-strong bg-pitch px-3 font-mono text-[11px] font-semibold text-chalk uppercase"
+            >
+              Retry
+            </button>
+          </div>
         ) : messages.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-muted">
             No messages yet. Say hello once the next over starts.
@@ -143,20 +174,19 @@ export function ChatTab({ matchId }: ChatTabProps) {
               ].join(' ')}
             >
               <div className="flex items-baseline justify-between gap-2">
-                <span className="truncate font-mono text-[11px] font-semibold text-signal">
+                <span className="min-w-0 truncate font-mono text-[11px] font-semibold text-signal">
                   {msg.name}
                 </span>
                 <span className="shrink-0 font-mono text-[10px] text-muted tnum">
-                  {msg.status === 'sending' ? 'Sending...' : formatChatTime(msg.createdAt)}
+                  {msg.status === 'sending' ? 'Sending' : formatChatTime(msg.createdAt)}
                 </span>
               </div>
-              <p className="mt-1 text-[14px] leading-snug break-words text-chalk">
+              <p className="mt-1 text-[14px] leading-snug wrap-anywhere text-chalk">
                 {msg.text}
               </p>
             </article>
           ))
         )}
-        <div ref={listEndRef} />
       </div>
 
       {/* Keyboard-safe input */}

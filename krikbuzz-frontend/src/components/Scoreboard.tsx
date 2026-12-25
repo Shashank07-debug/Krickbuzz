@@ -12,6 +12,7 @@ interface ScoreboardProps {
   connectionState: ConnectionState;
   collapsed: boolean;
   isCached?: boolean;
+  onOpenPredict?: () => void;
 }
 
 const CONNECTION_META: Record<
@@ -31,6 +32,7 @@ export function Scoreboard({
   connectionState,
   collapsed,
   isCached = false,
+  onOpenPredict,
 }: ScoreboardProps) {
   const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
   const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
@@ -57,7 +59,7 @@ export function Scoreboard({
         }
       }}
       className={[
-        'crease-rule sticky top-0 z-30 bg-pitch/95 backdrop-blur-sm transition-[padding] duration-200 ease-out',
+        'crease-rule sticky top-0 z-30 bg-pitch/95 backdrop-blur-sm',
         collapsed ? 'pt-2 pb-2.5' : 'pt-3 pb-3',
         shaking ? 'kb-scoreboard-shake' : '',
       ].join(' ')}
@@ -193,6 +195,7 @@ export function Scoreboard({
                 balls={currentOverBalls}
                 nextPredictableOver={match.nextPredictableOver}
                 animateSeq={lastLiveSlotSeq}
+                {...(onOpenPredict ? { onOpenPredict } : {})}
               />
             </div>
           </>

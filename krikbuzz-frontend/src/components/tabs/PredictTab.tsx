@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleNotch, Lock, Trophy } from '@phosphor-icons/react';
 import type { BallView, BucketLabel, MatchView } from '../../types/match';
@@ -42,6 +42,7 @@ export function PredictTab({
   const [boardLoading, setBoardLoading] = useState(false);
   const [boardError, setBoardError] = useState<string | null>(null);
   const [boardReloadTick, setBoardReloadTick] = useState(0);
+  const inFlightRef = useRef(false);
 
   const nextOver = match.nextPredictableOver;
   const legalInCurrent = currentOverBalls.filter((b) => b.legal).length;
@@ -84,9 +85,16 @@ export function PredictTab({
   const returnUrl = `/login?next=${encodeURIComponent(`/match/${matchId}?tab=predict`)}`;
 
   const handlePredict = async (bucket: BucketLabel) => {
-    if (!token || !user) return;
+    if (!token || !user || inFlightRef.current) return;
     setStatusError(null);
     setStatusOk(null);
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setStatusError('You are offline. Reconnect to lock your prediction.');
+      return;
+    }
+
+    inFlightRef.current = true;
     setSubmittingBucket(bucket);
 
     const submittedAfterSeq = Math.max(maxSeenSeq, match.lastSeq);
@@ -112,7 +120,7 @@ export function PredictTab({
           return;
         }
         if (err.code === 'PREDICTION_LOCKED') {
-          setStatusError('That over just locked. Refreshing the next open over...');
+          setStatusError('That over just locked. Refreshing the next open over.');
           onRefetchMatch();
           return;
         }
@@ -122,9 +130,10 @@ export function PredictTab({
         }
         setStatusError(err.message);
       } else {
-        setStatusError('Could not submit your prediction. Try again.');
+        setStatusError('Could not submit your prediction. Check your connection and try again.');
       }
     } finally {
+      inFlightRef.current = false;
       setSubmittingBucket(null);
     }
   };
@@ -291,7 +300,7 @@ export function PredictTab({
 
         {ambiguous && (
           <p className="mt-2 rounded-sm border border-line-strong bg-pitch px-3 py-2 font-mono text-[11px] text-muted">
-            Multiple fans share your display name, so no row is pinned as a match.
+            Multiple fans share your display name, so no row is pinned.
           </p>
         )}
 
@@ -314,11 +323,11 @@ export function PredictTab({
           </p>
         ) : (
           <ol className="mt-3 divide-y divide-line">
-            {leaderboard.slice(0, 20).map((row) => {
+            {leaderboard.slice(0, 20).map((row, idx) => {
               const isMatch = matchedRow !== null && matchedRow.rank === row.rank && matchedRow.name === row.name;
               return (
                 <li
-                  key={`${row.rank}-${row.name}`}
+                  key={`${row.rank}-${row.name}-${idx}`}
                   className={[
                     'flex items-center justify-between gap-2 px-2 py-2.5',
                     isMatch ? 'border-l-2 border-signal bg-signal/10' : '',

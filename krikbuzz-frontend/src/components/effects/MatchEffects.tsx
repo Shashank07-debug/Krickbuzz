@@ -396,7 +396,7 @@ function LiveEventOverlay({
             />
           ))}
         <span className="relative z-10 rounded-sm border border-signal bg-pitch px-3 py-1 font-mono text-[11px] font-bold tracking-wider text-signal uppercase">
-          Cheer sent (local)
+          Local cheer
         </span>
       </div>
     </div>

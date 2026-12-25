@@ -107,6 +107,7 @@ export function AskTab({ matchId }: AskTabProps) {
   const sentFinalRef = useRef(false);
   const speechErrorRef = useRef(false);
   const mountedRef = useRef(true);
+  const inFlightRef = useRef(false);
 
   const speechSupported = getSpeechRecognitionCtor() !== null;
   const ttsSupported =
@@ -158,12 +159,20 @@ export function AskTab({ matchId }: AskTabProps) {
   }, []);
 
   const submitQuestion = async (raw: string) => {
+    if (inFlightRef.current) return;
     const trimmed = raw.trim().slice(0, MAX_QUESTION_LEN);
     if (!trimmed) {
       setError('Enter a question or tap the mic to speak.');
       return;
     }
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setAskedQuestion(trimmed);
+      setError('You are offline. Reconnect to ask the match assistant.');
+      return;
+    }
+
+    inFlightRef.current = true;
     setQuestion(trimmed);
     setInterimText('');
     setAskedQuestion(trimmed);
@@ -187,6 +196,7 @@ export function AskTab({ matchId }: AskTabProps) {
         setError('Network error. Could not reach the match assistant.');
       }
     } finally {
+      inFlightRef.current = false;
       if (mountedRef.current) {
         setLoading(false);
       }
@@ -408,7 +418,7 @@ export function AskTab({ matchId }: AskTabProps) {
 
         {listening && (
           <p role="status" aria-live="polite" className="font-mono text-[11px] text-info">
-            {interimText ? `Heard: ${interimText}` : 'Listening (en-IN)... tap mic again to stop.'}
+            {interimText ? `Heard: ${interimText}` : 'Listening (en-IN). Tap mic again to stop'}
           </p>
         )}
 
@@ -433,16 +443,16 @@ export function AskTab({ matchId }: AskTabProps) {
           className="border border-signal/50 bg-surface p-4"
         >
           {askedQuestion && (
-            <p className="font-mono text-[11px] text-muted">{askedQuestion}</p>
+            <p className="font-mono text-[11px] wrap-anywhere text-muted">{askedQuestion}</p>
           )}
           {loading ? (
             <p className="mt-2 inline-flex items-center gap-2 text-[14px] text-muted">
               <CircleNotch size={15} weight="bold" className="animate-spin text-signal" aria-hidden="true" />
-              Checking innings data...
+              Checking innings data
             </p>
           ) : (
             <>
-              <p className="mt-2 text-[16px] leading-relaxed font-medium text-chalk">
+              <p className="mt-2 text-[16px] leading-relaxed font-medium wrap-anywhere text-chalk">
                 {answer}
               </p>
               {ttsSupported && answer && (

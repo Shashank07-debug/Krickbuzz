@@ -157,7 +157,7 @@ export function MatchPage() {
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Screen-reader live announcement for fours, sixes, wickets, and prediction wins */}
-      <div className="sr-only" aria-live="assertive" aria-atomic="true">
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
 
@@ -272,6 +272,7 @@ export function MatchPage() {
           connectionState={effectiveConn}
           collapsed={scrolled || activeTab !== 'feed'}
           isCached={isCachedSnapshot}
+          onOpenPredict={() => handleSelectTab('predict')}
         />
       ) : (
         <div className="mx-auto w-full max-w-[768px] px-4 py-8">
@@ -303,8 +304,8 @@ export function MatchPage() {
         {activeTab === 'feed' && match && (
           <>
             <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2 px-4 pt-3">
-              <span className="font-mono text-[10px] tracking-wider text-muted uppercase">
-                Ball by ball · newest first
+              <span className="whitespace-nowrap font-mono text-[10px] tracking-wider text-muted uppercase">
+                Newest first
               </span>
               <CheerButton />
             </div>

@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthCallbackPage } from '../pages/AuthCallbackPage';
-import { LoginPage } from '../pages/LoginPage';
 import { ChatTab } from '../components/tabs/ChatTab';
 import { PredictTab } from '../components/tabs/PredictTab';
 import { useAuthStore } from '../stores/useAuthStore';
@@ -93,13 +92,25 @@ describe('Auth 401 handling', () => {
     expect(window.localStorage.getItem('krikbuzz:auth')).toBeNull();
   });
 
-  it('hides Google sign-in button while VITE_GOOGLE_ENABLED=false', () => {
+  it('hides Google sign-in button while VITE_GOOGLE_ENABLED=false', async () => {
+    vi.resetModules();
+    vi.doMock('./env', () => ({
+      ENV: {
+        apiUrl: 'https://krickbuzz-sepp.onrender.com',
+        wsUrl: 'wss://krickbuzz-sepp.onrender.com',
+        googleEnabled: false,
+      },
+      buildWsUrl: (id: string, since: number) => `wss://example/ws?matchId=${id}&since=${since}`,
+    }));
+    const { LoginPage: FlagOffLogin } = await import('../pages/LoginPage');
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <LoginPage />
+        <FlagOffLogin />
       </MemoryRouter>
     );
     expect(screen.queryByText(/google/i)).toBeNull();
+    vi.doUnmock('./env');
+    vi.resetModules();
   });
 });
 
@@ -159,7 +170,7 @@ describe('AuthCallbackPage', () => {
   it.each([
     ['no_email', /did not share an email/i],
     ['email_unverified', /not verified/i],
-    ['email_in_use', /already exists/i],
+    ['email_in_use', /this email already has a password account\. sign in with your password\./i],
     ['oauth_failed', /google sign-in failed/i],
   ])('clears #error=%s and shows plain error message without calling exchange', async (code, expected) => {
     const fetchMock = vi.fn();

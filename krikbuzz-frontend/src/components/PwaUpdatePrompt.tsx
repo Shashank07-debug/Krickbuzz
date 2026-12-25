@@ -12,7 +12,7 @@ export function PwaUpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed right-3 bottom-[76px] left-3 z-50 mx-auto flex max-w-[460px] flex-wrap items-center justify-between gap-2 rounded-sm border border-signal bg-pitch px-3.5 py-2.5 shadow-lg"
+      className="fixed right-3 bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 z-50 mx-auto flex max-w-[460px] flex-wrap items-center justify-between gap-2 rounded-sm border border-signal bg-pitch px-3.5 py-2.5 shadow-lg"
     >
       <p className="font-mono text-[11px] font-medium text-chalk">
         A new version of KRIKBUZZ LIVE is ready.

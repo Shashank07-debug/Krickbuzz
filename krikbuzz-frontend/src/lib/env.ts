@@ -5,6 +5,10 @@ function stripTrailingSlashes(url: string): string {
   return url.replace(/\/+$/, '');
 }
 
+export function parseBooleanFlag(value: unknown): boolean {
+  return String(value ?? 'false').trim().toLowerCase() === 'true';
+}
+
 export const ENV = {
   apiUrl: stripTrailingSlashes(
     (import.meta.env.VITE_API_URL as string | undefined) || DEFAULT_API_URL
@@ -12,8 +16,7 @@ export const ENV = {
   wsUrl: stripTrailingSlashes(
     (import.meta.env.VITE_WS_URL as string | undefined) || DEFAULT_WS_URL
   ),
-  googleEnabled:
-    String(import.meta.env.VITE_GOOGLE_ENABLED ?? 'false').toLowerCase() === 'true',
+  googleEnabled: parseBooleanFlag(import.meta.env.VITE_GOOGLE_ENABLED),
 } as const;
 
 export function buildWsUrl(matchId: string, since: number): string {

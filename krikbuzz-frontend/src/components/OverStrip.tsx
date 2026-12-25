@@ -8,6 +8,7 @@ interface OverStripProps {
   nextPredictableOver: OverRef;
   compact?: boolean;
   animateSeq?: number | null;
+  onOpenPredict?: () => void;
 }
 
 const SLOT_TONE_CLASSES: Record<BallTone, string> = {
@@ -28,6 +29,7 @@ export function OverStrip({
   nextPredictableOver,
   compact = false,
   animateSeq = null,
+  onOpenPredict,
 }: OverStripProps) {
   const overTotal = balls.reduce((sum, b) => sum + ballRunsTotal(b), 0);
   const legalCount = balls.filter((b) => b.legal).length;
@@ -91,7 +93,7 @@ export function OverStrip({
                 {badge.label}
               </span>
               {!compact && badge.sublabel && (
-                <span className="mt-0.5 font-mono text-[8px] leading-none font-medium tracking-wide uppercase opacity-90">
+                <span className="mt-0.5 font-mono text-[9px] leading-none font-medium tracking-wide uppercase opacity-95">
                   {badge.sublabel}
                 </span>
               )}
@@ -102,6 +104,7 @@ export function OverStrip({
         {emptySlots.map((slotNumber) => (
           <div
             key={`empty-${slotNumber}`}
+            role="listitem"
             aria-label={`Upcoming legal ball ${slotNumber}`}
             className={[
               'flex flex-1 basis-0 shrink-0 items-center justify-center rounded-sm border border-dashed border-line-strong/70 bg-pitch/40 text-muted/45 tnum',
@@ -114,13 +117,28 @@ export function OverStrip({
       </div>
 
       {!compact && (
-        <div className="mt-2 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
-          <span className="min-w-0 truncate">
-            Next pick:{' '}
-            <span className="text-chalk">
-              Inn {nextPredictableOver.innings} · Over {nextPredictableOver.over}
+        <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
+          {onOpenPredict ? (
+            <button
+              type="button"
+              onClick={onOpenPredict}
+              className="pressable inline-flex min-h-[44px] -my-2.5 min-w-0 items-center gap-1 text-left transition-colors hover:text-chalk"
+            >
+              <span className="truncate">
+                Next pick:{' '}
+                <span className="font-semibold text-signal underline decoration-signal/50 underline-offset-2">
+                  Inn {nextPredictableOver.innings} · Over {nextPredictableOver.over}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <span className="min-w-0 truncate">
+              Next pick:{' '}
+              <span className="text-chalk">
+                Inn {nextPredictableOver.innings} · Over {nextPredictableOver.over}
+              </span>
             </span>
-          </span>
+          )}
           <span className="shrink-0 tnum">
             {remainingLegal > 0
               ? `${remainingLegal} ${remainingLegal === 1 ? 'ball' : 'balls'} left`

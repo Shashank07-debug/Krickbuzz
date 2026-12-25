@@ -3,14 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CircleNotch } from '@phosphor-icons/react';
 import { ApiError, apiLogin } from '../lib/api';
 import { ENV } from '../lib/env';
+import { rememberOAuthReturnPath, safeReturnPath } from '../lib/authRedirect';
 import { useAuthStore } from '../stores/useAuthStore';
-
-function safeReturnPath(next: string | null): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) {
-    return '/match/demo';
-  }
-  return next;
-}
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -93,6 +87,8 @@ export function LoginPage() {
             id="login-email"
             type="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
             maxLength={254}
             required
             value={email}
@@ -132,17 +128,24 @@ export function LoginPage() {
           {submitting && <CircleNotch size={15} weight="bold" className="animate-spin" aria-hidden="true" />}
           {submitting ? 'Signing in' : 'Sign in'}
         </button>
+      </form>
 
-        {/* Google button stays hidden while VITE_GOOGLE_ENABLED=false */}
-        {ENV.googleEnabled && (
+      {ENV.googleEnabled && (
+        <div className="mt-4 flex flex-col gap-4">
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <span className="h-px flex-1 bg-line" />
+            <span className="font-mono text-[11px] text-muted uppercase">or</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
           <a
             href={`${ENV.apiUrl}/oauth2/authorization/google`}
-            className="pressable inline-flex min-h-[48px] items-center justify-center rounded-sm border border-line-strong bg-surface px-4 font-mono text-[12px] font-semibold text-chalk uppercase"
+            onClick={() => rememberOAuthReturnPath(returnTo)}
+            className="pressable inline-flex min-h-[48px] w-full items-center justify-center rounded-sm border border-line-strong bg-surface px-4 font-mono text-[12px] font-semibold text-chalk uppercase"
           >
             Continue with Google
           </a>
-        )}
-      </form>
+        </div>
+      )}
 
       <p className="mt-6 text-[14px] text-muted">
         New here?{' '}

@@ -26,6 +26,7 @@
     color: var(--color-chalk);
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
     overflow-x: clip;
   }
@@ -50,6 +51,7 @@
   [role="tab"] {
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   input,

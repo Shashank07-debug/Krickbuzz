@@ -202,7 +202,7 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
 
       <div style={{ height: topPad }} aria-hidden="true" />
 
-      <div role="feed" aria-label="Ball-by-ball commentary" aria-busy="false">
+      <section aria-label="Ball-by-ball commentary" aria-busy="false">
         {visibleRows.map((row) => {
           if (row.kind === 'over-header') {
             const { group } = row;
@@ -217,6 +217,9 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
                     <h2 className="shrink-0 font-display text-[22px] leading-none font-extrabold tracking-tight text-chalk uppercase">
                       Over {group.over}
                     </h2>
+                    <span className="shrink-0 font-mono text-[10px] font-medium text-muted uppercase">
+                      Inn {group.innings}
+                    </span>
                     <span className="min-w-0 truncate text-[12px] text-muted">
                       {group.bowler}
                     </span>
@@ -255,8 +258,8 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
                     {s.summary}
                   </p>
                   <ul className="mt-2.5 flex flex-col gap-1 border-t border-line pt-2.5 font-mono text-[11px] text-muted">
-                    {s.highlights.map((item) => (
-                      <li key={item} className="tnum">
+                    {s.highlights.map((item, idx) => (
+                      <li key={`${idx}-${item}`} className="tnum">
                         {item}
                       </li>
                     ))}
@@ -300,7 +303,7 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
               <div className="min-w-0 flex-1">
                 <p
                   className={[
-                    'text-[14px] leading-snug break-words',
+                    'text-[14px] leading-snug wrap-anywhere',
                     isBoundaryOrWicket
                       ? 'font-semibold text-chalk'
                       : 'font-normal text-chalk/90',
@@ -335,7 +338,7 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
             </article>
           );
         })}
-      </div>
+      </section>
 
       <div style={{ height: bottomPad }} aria-hidden="true" />
     </div>

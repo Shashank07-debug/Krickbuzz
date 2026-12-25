@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CircleNotch } from '@phosphor-icons/react';
 import { ApiError, apiOAuthExchange } from '../lib/api';
+import { consumeOAuthReturnPath } from '../lib/authRedirect';
 import { useAuthStore } from '../stores/useAuthStore';
 
 const OAUTH_ERRORS: Record<string, string> = {
   no_email: 'Google did not share an email address.',
   email_unverified: 'Your Google email address is not verified.',
-  email_in_use: 'An account with that email already exists. Sign in with your password.',
+  email_in_use: 'This email already has a password account. Sign in with your password.',
   oauth_failed: 'Google sign-in failed. Please try again.',
 };
 
@@ -53,8 +54,9 @@ export function AuthCallbackPage() {
     void apiOAuthExchange(code)
       .then((res) => {
         setSession(res.token, res.user);
+        const returnTo = consumeOAuthReturnPath();
         if (mountedRef.current) {
-          navigate('/match/demo', { replace: true });
+          navigate(returnTo, { replace: true });
         }
       })
       .catch((err) => {
