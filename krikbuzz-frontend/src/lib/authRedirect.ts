@@ -2,7 +2,7 @@ export const OAUTH_RETURN_KEY = 'krikbuzz:oauthReturn';
 
 export function safeReturnPath(next: string | null | undefined): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) {
-    return '/match/demo';
+    return '/';
   }
   return next;
 }
@@ -17,12 +17,12 @@ export function rememberOAuthReturnPath(path: string): void {
 }
 
 export function consumeOAuthReturnPath(): string {
-  if (typeof window === 'undefined') return '/match/demo';
+  if (typeof window === 'undefined') return '/';
   try {
     const raw = window.sessionStorage.getItem(OAUTH_RETURN_KEY);
     window.sessionStorage.removeItem(OAUTH_RETURN_KEY);
     return safeReturnPath(raw);
   } catch {
-    return '/match/demo';
+    return '/';
   }
 }

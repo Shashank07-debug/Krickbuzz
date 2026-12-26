@@ -90,10 +90,10 @@ export function AuthCallbackPage() {
               Back to sign in
             </Link>
             <Link
-              to="/match/demo"
+              to="/"
               className="pressable inline-flex min-h-[44px] items-center rounded-sm border border-line-strong bg-surface px-4 font-mono text-[12px] font-semibold text-chalk uppercase"
             >
-              Watch match
+              Match hub
             </Link>
           </div>
         </>

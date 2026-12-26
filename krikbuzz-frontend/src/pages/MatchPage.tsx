@@ -20,6 +20,7 @@ import { useMatchStore } from '../stores/useMatchStore';
 import { useMotionStore } from '../stores/useMotionStore';
 import type { BallView, MatchSummary, MatchTab, MatchView } from '../types/match';
 import { Scoreboard } from '../components/Scoreboard';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 import { BallFeed } from '../components/BallFeed';
 import { BottomNav } from '../components/BottomNav';
 import { CheerButton } from '../components/CheerButton';
@@ -62,6 +63,12 @@ export function MatchPage() {
       setActiveTab(parseTab(tabParam));
     }
   }, [searchParams]);
+
+  // Reset scroll & overlay state when switching between matches
+  useEffect(() => {
+    setShowCompactOverlay(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [id]);
 
   const handleSelectTab = (tab: MatchTab) => {
     setActiveTab(tab);
@@ -178,9 +185,12 @@ export function MatchPage() {
       {/* Compact brand header */}
       <div className="border-b border-line/80 bg-pitch px-4 py-1.5">
         <div className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-2">
-          <span className="font-display text-[19px] leading-none font-black tracking-wide text-chalk uppercase">
+          <Link
+            to="/"
+            className="font-display text-[19px] leading-none font-black tracking-wide text-chalk uppercase"
+          >
             Krikbuzz <span className="text-signal">Live</span>
-          </span>
+          </Link>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -236,6 +246,8 @@ export function MatchPage() {
           </div>
         </div>
       </div>
+
+      {!useStressFixture && <MatchSwitcher currentMatchId={id} />}
 
       {LazyDevPanel && (
         <EffectErrorBoundary>
@@ -323,14 +335,22 @@ export function MatchPage() {
                 Unable to load match
               </h1>
               <p className="mt-2 text-[14px] leading-relaxed text-muted">{error}</p>
-              <button
-                type="button"
-                onClick={retry}
-                className="pressable mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-sm bg-signal px-4 font-mono text-[12px] font-bold tracking-wider text-pitch uppercase"
-              >
-                <ArrowClockwise size={15} weight="bold" aria-hidden="true" />
-                Retry now
-              </button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={retry}
+                  className="pressable inline-flex min-h-[44px] items-center gap-2 rounded-sm bg-signal px-4 font-mono text-[12px] font-bold tracking-wider text-pitch uppercase"
+                >
+                  <ArrowClockwise size={15} weight="bold" aria-hidden="true" />
+                  Retry now
+                </button>
+                <Link
+                  to="/"
+                  className="pressable inline-flex min-h-[44px] items-center rounded-sm border border-line-strong bg-surface-raised px-4 font-mono text-[12px] font-semibold text-chalk uppercase"
+                >
+                  Back to hub
+                </Link>
+              </div>
             </div>
           ) : (
             <LoadingScoreboard slowWake={slowWake} isLoading={isLoading} onRetry={retry} />
@@ -347,12 +367,13 @@ export function MatchPage() {
               </span>
               <CheerButton />
             </div>
-            <BallFeed balls={balls} summary={summary} />
+            <BallFeed key={id} balls={balls} summary={summary} />
           </>
         )}
 
         {activeTab === 'predict' && match && (
           <PredictTab
+            key={id}
             matchId={id}
             match={match}
             currentOverBalls={currentOverBalls}
@@ -360,9 +381,9 @@ export function MatchPage() {
           />
         )}
 
-        {activeTab === 'chat' && <ChatTab matchId={id} />}
+        {activeTab === 'chat' && <ChatTab key={id} matchId={id} />}
 
-        {activeTab === 'ask' && <AskTab matchId={id} />}
+        {activeTab === 'ask' && <AskTab key={id} matchId={id} />}
 
         {activeTab === 'stats' && match && (
           <Suspense
@@ -372,7 +393,7 @@ export function MatchPage() {
               </div>
             }
           >
-            <LazyStatsTab balls={balls} summary={summary} innings={match.innings} />
+            <LazyStatsTab key={id} balls={balls} summary={summary} innings={match.innings} />
           </Suspense>
         )}
       </main>

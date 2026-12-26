@@ -94,8 +94,11 @@ export function ChatTab({ matchId }: ChatTabProps) {
 
     try {
       const saved = await postChatMessage(matchId, trimmed, token);
-      confirmOptimistic(tempId, saved);
+      if (useChatStore.getState().matchId === matchId) {
+        confirmOptimistic(tempId, saved);
+      }
     } catch (err) {
+      if (useChatStore.getState().matchId !== matchId) return;
       rollbackOptimistic(tempId);
       setDraft(previousDraft);
       if (err instanceof ApiError) {

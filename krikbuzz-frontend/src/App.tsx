@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { HubPage } from './pages/HubPage';
 import { MatchPage } from './pages/MatchPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
@@ -22,7 +23,7 @@ export function App() {
       <div className="floodlight-grain" aria-hidden="true" />
       <div className="relative z-10 min-h-dvh">
         <Routes>
-          <Route path="/" element={<Navigate to="/match/demo" replace />} />
+          <Route path="/" element={<HubPage />} />
           <Route path="/match/:id" element={<MatchPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -41,7 +42,7 @@ export function App() {
               </Suspense>
             }
           />
-          <Route path="*" element={<Navigate to="/match/demo" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
       <PwaUpdatePrompt />

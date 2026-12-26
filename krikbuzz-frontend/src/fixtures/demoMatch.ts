@@ -1,20 +1,20 @@
 import type { BallView, MatchSummary, MatchView } from '../types/match';
 
 /**
- * Exact responses captured read-only from https://krickbuzz-sepp.onrender.com
- * on 2026-12-25 during Phase 1 (GET /api/matches/demo, /balls?since=1920, /summary).
+ * Dev-only layout fixture updated to the current demo roster (RCB v CSK).
+ * Stripped from production builds.
  */
 export const REAL_DEMO_MATCH: MatchView = {
   id: 'demo',
-  teamA: 'Bengaluru Blasters',
-  teamB: 'Chennai Chargers',
+  teamA: 'Royal Challengers Bengaluru',
+  teamB: 'Chennai Super Kings',
   status: 'LIVE',
   innings: 1,
   over: 3,
   lastSeq: 1931,
   score: { runs: 24, wickets: 0, overs: '2.2', runRate: 10.29 },
-  batters: { striker: 'Arjun Rao', nonStriker: 'Vikram Sethi' },
-  bowler: 'Sourav Das',
+  batters: { striker: 'Virat Kohli', nonStriker: 'Phil Salt' },
+  bowler: 'Ravindra Jadeja',
   nextPredictableOver: { innings: 1, over: 4 },
 };
 
@@ -252,14 +252,14 @@ const LONG_BOWLER = 'Chidambaram Thirumalaiyappan';
 
 export const STRESS_TEST_MATCH: MatchView = {
   id: 'demo',
-  teamA: 'Bengaluru Blasters',
-  teamB: 'Chennai Chargers',
+  teamA: 'Royal Challengers Bengaluru',
+  teamB: 'Chennai Super Kings',
   status: 'LIVE',
   innings: 1,
   over: 3,
   lastSeq: 1935,
   score: { runs: 33, wickets: 1, overs: '2.4', runRate: 12.38 },
-  batters: { striker: LONG_STRIKER, nonStriker: 'Arjun Rao' },
+  batters: { striker: LONG_STRIKER, nonStriker: 'Virat Kohli' },
   bowler: LONG_BOWLER,
   nextPredictableOver: { innings: 1, over: 4 },
 };

@@ -1,4 +1,10 @@
-import type { BallView, BucketLabel, MatchSummary, MatchView } from '../types/match';
+import type {
+  BallView,
+  BucketLabel,
+  LineupsResponse,
+  MatchSummary,
+  MatchView,
+} from '../types/match';
 import type { ChatMessage, LeaderboardRow } from '../types/live';
 import { ENV } from './env';
 
@@ -103,8 +109,24 @@ async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
+export async function fetchMatches(signal?: AbortSignal): Promise<MatchView[]> {
+  const data = await apiGet<{ matches: MatchView[] }>('/api/matches', signal);
+  return Array.isArray(data.matches) ? data.matches : [];
+}
+
 export async function fetchMatch(matchId: string, signal?: AbortSignal): Promise<MatchView> {
   return apiGet<MatchView>(`/api/matches/${encodeURIComponent(matchId)}`, signal);
+}
+
+export async function fetchLineups(
+  matchId: string,
+  signal?: AbortSignal
+): Promise<LineupsResponse> {
+  const data = await apiGet<LineupsResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/lineups`,
+    signal
+  );
+  return { teams: Array.isArray(data.teams) ? data.teams : [] };
 }
 
 export async function fetchBallsSince(

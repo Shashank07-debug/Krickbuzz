@@ -366,6 +366,7 @@ describe('AdminPage role guard and controls', () => {
   it('renders admin controls, blocks double taps, shows queued, and refetches on START/PAUSE', async () => {
     const token = makeValidJwt('ADMIN');
     const fetchMatchSpy = vi.spyOn(apiModule, 'fetchMatch').mockResolvedValue(makeMatch());
+    vi.spyOn(apiModule, 'fetchMatches').mockResolvedValue([makeMatch()]);
     vi.spyOn(apiModule, 'apiMe').mockResolvedValue({
       id: 1,
       email: 'admin@example.com',
@@ -426,6 +427,7 @@ describe('AdminPage role guard and controls', () => {
   it('logs out cleanly on 401 and shows plain error on 403', async () => {
     const token = makeValidJwt('ADMIN');
     vi.spyOn(apiModule, 'fetchMatch').mockResolvedValue(makeMatch());
+    vi.spyOn(apiModule, 'fetchMatches').mockResolvedValue([makeMatch()]);
     vi.spyOn(apiModule, 'apiMe').mockResolvedValue({
       id: 1,
       email: 'admin@example.com',

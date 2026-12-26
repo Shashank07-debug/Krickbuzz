@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CircleNotch,
@@ -10,14 +10,13 @@ import {
 import {
   ApiError,
   fetchMatch,
+  fetchMatches,
   postSimulate,
   type SimEventType,
   type SimulateRequest,
 } from '../lib/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import type { MatchView } from '../types/match';
-
-const MATCH_ID = 'demo';
 
 const INJECT_EVENTS: { id: SimEventType; label: string; className: string }[] = [
   { id: 'WICKET', label: 'Wicket', className: 'bg-wicket text-pitch' },
@@ -34,29 +33,63 @@ export default function AdminPage() {
   const logout = useAuthStore((s) => s.logout);
   const verifySession = useAuthStore((s) => s.verifySession);
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMatchParam = searchParams.get('match');
+  const [selectedMatchId, setSelectedMatchId] = useState<string>(initialMatchParam || 'demo');
+  const [matches, setMatches] = useState<MatchView[]>([]);
   const [match, setMatch] = useState<MatchView | null>(null);
   const [loadingMatch, setLoadingMatch] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+
   const followUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef(false);
+  const selectedIdRef = useRef(selectedMatchId);
+  selectedIdRef.current = selectedMatchId;
 
   const isAdmin = user?.role === 'ADMIN' && Boolean(token);
 
-  const loadMatch = async () => {
+  const clearFollowUp = () => {
+    if (followUpTimerRef.current !== null) {
+      clearTimeout(followUpTimerRef.current);
+      followUpTimerRef.current = null;
+    }
+  };
+
+  const loadMatches = useCallback(async () => {
+    try {
+      const list = await fetchMatches();
+      setMatches(list);
+      if (list.length > 0 && !list.some((m) => m.id === selectedIdRef.current)) {
+        const firstId = list[0]!.id;
+        setSelectedMatchId(firstId);
+      }
+    } catch {
+      // Non-fatal; individual match fetch shows errors
+    }
+  }, []);
+
+  const loadMatch = useCallback(async (targetId: string) => {
     setLoadingMatch(true);
     try {
-      const m = await fetchMatch(MATCH_ID);
+      const m = await fetchMatch(targetId);
+      if (selectedIdRef.current !== targetId) return;
       setMatch(m);
+      setMatches((prev) =>
+        prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? m : x)) : prev
+      );
     } catch (err) {
+      if (selectedIdRef.current !== targetId) return;
       setFeedback({
         tone: 'error',
         text: err instanceof Error ? err.message : 'Could not fetch match status.',
       });
     } finally {
-      setLoadingMatch(false);
+      if (selectedIdRef.current === targetId) {
+        setLoadingMatch(false);
+      }
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (token) {
@@ -66,38 +99,50 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    void loadMatch();
-    return () => {
-      if (followUpTimerRef.current !== null) {
-        clearTimeout(followUpTimerRef.current);
-      }
-    };
-  }, [isAdmin]);
+    void loadMatches();
+  }, [isAdmin, loadMatches]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    clearFollowUp();
+    setMatch(null);
+    setFeedback(null);
+    void loadMatch(selectedMatchId);
+    return () => clearFollowUp();
+  }, [isAdmin, selectedMatchId, loadMatch]);
+
+  const handleSelectMatch = (nextId: string) => {
+    if (nextId === selectedMatchId || inFlightRef.current) return;
+    clearFollowUp();
+    setFeedback(null);
+    setSelectedMatchId(nextId);
+    setSearchParams({ match: nextId }, { replace: true });
+  };
 
   const sendCommand = async (key: string, req: SimulateRequest, label: string) => {
     if (!token || inFlightRef.current) return;
+    const targetId = selectedMatchId;
     inFlightRef.current = true;
     setBusyKey(key);
     setFeedback(null);
 
     try {
-      const res = await postSimulate(MATCH_ID, req, token);
+      const res = await postSimulate(targetId, req, token);
+      if (selectedIdRef.current !== targetId) return;
       const isStatusToggle = req.type === 'START' || req.type === 'PAUSE';
       setFeedback({
         tone: 'ok',
         text: isStatusToggle
-          ? `${label}: ${res.status}. Refreshing match status...`
-          : `${label}: ${res.status}.`,
+          ? `[${targetId}] ${label}: ${res.status}. Refreshing match status...`
+          : `[${targetId}] ${label}: ${res.status}.`,
       });
 
       if (isStatusToggle) {
         // Backend has no WS status event and applies queued commands on its 2s tick
-        void loadMatch();
-        if (followUpTimerRef.current !== null) {
-          clearTimeout(followUpTimerRef.current);
-        }
+        void loadMatch(targetId);
+        clearFollowUp();
         followUpTimerRef.current = setTimeout(() => {
-          void loadMatch();
+          void loadMatch(targetId);
         }, 2300);
       }
     } catch (err) {
@@ -143,10 +188,10 @@ export default function AdminPage() {
             Sign in
           </Link>
           <Link
-            to="/match/demo"
+            to="/"
             className="pressable inline-flex min-h-[44px] items-center rounded-sm border border-line-strong bg-surface px-4 font-mono text-[12px] font-semibold text-chalk uppercase"
           >
-            Back to match
+            Back to hub
           </Link>
         </div>
       </main>
@@ -170,10 +215,10 @@ export default function AdminPage() {
             Signed in as <span className="text-chalk">{user.name}</span> ({user.role}). Only ADMIN accounts can control the simulator.
           </p>
           <Link
-            to="/match/demo"
+            to="/"
             className="pressable mt-5 inline-flex min-h-[44px] items-center rounded-sm bg-signal px-4 font-mono text-[12px] font-bold text-pitch uppercase"
           >
-            Back to match
+            Back to hub
           </Link>
         </div>
       </main>
@@ -183,13 +228,21 @@ export default function AdminPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-5 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
-        <Link
-          to="/match/demo"
-          className="inline-flex min-h-[44px] items-center gap-1.5 font-mono text-[11px] font-semibold text-muted uppercase hover:text-chalk"
-        >
-          <ArrowLeft size={14} weight="bold" aria-hidden="true" />
-          Back to match
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] items-center gap-1.5 font-mono text-[11px] font-semibold text-muted uppercase hover:text-chalk"
+          >
+            <ArrowLeft size={14} weight="bold" aria-hidden="true" />
+            Hub
+          </Link>
+          <Link
+            to={`/match/${encodeURIComponent(selectedMatchId)}`}
+            className="inline-flex min-h-[44px] items-center font-mono text-[11px] font-semibold text-signal uppercase hover:underline"
+          >
+            Open {selectedMatchId}
+          </Link>
+        </div>
         <span className="font-mono text-[10px] font-semibold tracking-wider text-signal uppercase">
           Admin · {user.name}
         </span>
@@ -200,15 +253,43 @@ export default function AdminPage() {
           Match control
         </h1>
         <p className="mt-1 font-mono text-[11px] text-muted">
-          Match ID: {MATCH_ID} · commands queue for the next 2s simulator tick
+          Controlling: <span className="font-semibold text-chalk">{selectedMatchId}</span>
+          {match ? ` · ${match.teamA} vs ${match.teamB}` : ''}
         </p>
       </div>
 
+      {/* Match selector */}
+      <section className="flex flex-col gap-2 border border-line bg-surface p-4" aria-label="Select match to control">
+        <label
+          htmlFor="admin-match-select"
+          className="font-mono text-[10px] font-semibold tracking-wider text-muted uppercase"
+        >
+          Target match
+        </label>
+        <select
+          id="admin-match-select"
+          value={selectedMatchId}
+          disabled={busyKey !== null}
+          onChange={(e) => handleSelectMatch(e.target.value)}
+          className="min-h-[46px] w-full rounded-sm border border-line-strong bg-pitch px-3 font-mono text-[13px] text-chalk"
+        >
+          {matches.length > 0 ? (
+            matches.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id} — {m.teamA} vs {m.teamB} ({m.status})
+              </option>
+            ))
+          ) : (
+            <option value={selectedMatchId}>{selectedMatchId}</option>
+          )}
+        </select>
+      </section>
+
       {/* Live status readout */}
       <section className="flex items-center justify-between gap-3 border border-line bg-surface p-4">
-        <div>
+        <div className="min-w-0">
           <p className="font-mono text-[10px] tracking-wider text-muted uppercase">
-            Current status
+            Current status · {selectedMatchId}
           </p>
           {match ? (
             <p className="mt-0.5 font-display text-[32px] leading-none font-black text-chalk uppercase tnum">
@@ -222,7 +303,7 @@ export default function AdminPage() {
         </div>
         <button
           type="button"
-          onClick={() => void loadMatch()}
+          onClick={() => void loadMatch(selectedMatchId)}
           disabled={loadingMatch}
           className="pressable inline-flex min-h-[44px] shrink-0 items-center rounded-sm border border-line-strong bg-pitch px-3 font-mono text-[11px] font-semibold text-chalk uppercase disabled:opacity-50"
         >
@@ -267,7 +348,7 @@ export default function AdminPage() {
       {/* Inject event */}
       <section className="border border-line bg-surface p-4" aria-label="Inject delivery event">
         <h2 className="font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
-          Inject next delivery
+          Inject next delivery · {selectedMatchId}
         </h2>
         <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {INJECT_EVENTS.map((ev) => (

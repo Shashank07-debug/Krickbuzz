@@ -21,7 +21,7 @@ export default defineConfig({
         background_color: '#07100C',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/match/demo',
+        start_url: '/',
         scope: '/',
         icons: [
           {
@@ -48,21 +48,21 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/ws/, /^\/oauth2\//],
         runtimeCaching: [
           {
-            // NEVER cache auth responses, tokens, push keys, or mutating requests
-            urlPattern: /\/api\/(auth|push)\//,
+            // NEVER cache auth responses, tokens, push keys, or personal favourite vote endpoints
+            urlPattern: /\/api\/(auth|push)\/|\/api\/matches\/[^/?#]+\/favourite(?:[?#]|$)/,
             method: 'GET',
             handler: 'NetworkOnly',
           },
           {
-            // Read-only match & summary endpoints: network first, fallback only when offline
-            urlPattern: /\/api\/matches\/[^/?#]+(\/summary)?(?:[?#]|$)/,
+            // Read-only hub list, match meta, summary, lineups, scorecard, and public favourites
+            urlPattern: /\/api\/matches(?:\/[^/?#]+(\/(summary|lineups|scorecard|favourites))?)?(?:[?#]|$)/,
             method: 'GET',
             handler: 'NetworkFirst',
             options: {
               cacheName: 'krikbuzz-match-meta',
               networkTimeoutSeconds: 4,
               expiration: {
-                maxEntries: 10,
+                maxEntries: 30,
                 maxAgeSeconds: 60 * 60,
               },
               cacheableResponse: {

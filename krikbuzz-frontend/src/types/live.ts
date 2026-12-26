@@ -43,6 +43,20 @@ export interface LeaderboardMessage {
   rows: LeaderboardRow[];
 }
 
+export interface FavouriteRow {
+  rank: number;
+  playerId: number;
+  name: string;
+  team: string;
+  votes: number;
+}
+
+export interface FavouritesMessage {
+  type: 'favourites';
+  matchId: string;
+  rows: FavouriteRow[];
+}
+
 export type WsServerMessage =
   | BallView
   | CommentaryMessage
@@ -50,7 +64,8 @@ export type WsServerMessage =
   | ChatMessage
   | MatchSummary
   | OverScoredMessage
-  | LeaderboardMessage;
+  | LeaderboardMessage
+  | FavouritesMessage;
 
 export function parseWsMessage(raw: string): WsServerMessage | null {
   try {
@@ -99,6 +114,11 @@ export function parseWsMessage(raw: string): WsServerMessage | null {
           return null;
         }
         return obj as unknown as LeaderboardMessage;
+      case 'favourites':
+        if (!Array.isArray(obj.rows) || typeof obj.matchId !== 'string') {
+          return null;
+        }
+        return obj as unknown as FavouritesMessage;
       default:
         return null;
     }

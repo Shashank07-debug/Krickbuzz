@@ -149,7 +149,7 @@ describe('AuthCallbackPage', () => {
         <MemoryRouter initialEntries={['/auth/callback']}>
           <Routes>
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
-            <Route path="/match/demo" element={<div>Match screen</div>} />
+            <Route path="/" element={<div>Hub screen</div>} />
           </Routes>
         </MemoryRouter>
       </StrictMode>
@@ -159,7 +159,7 @@ describe('AuthCallbackPage', () => {
     expect(window.location.hash).toBe('');
 
     await waitFor(() => {
-      expect(screen.getByText('Match screen')).toBeInTheDocument();
+      expect(screen.getByText('Hub screen')).toBeInTheDocument();
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);

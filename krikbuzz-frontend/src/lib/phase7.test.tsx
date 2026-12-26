@@ -68,14 +68,14 @@ describe('Step 0: Google OAuth flag, UI, and callback', () => {
 
   it('sanitizes OAuth return path against open redirects', () => {
     expect(safeReturnPath('/match/demo?tab=predict')).toBe('/match/demo?tab=predict');
-    expect(safeReturnPath('//evil.example')).toBe('/match/demo');
-    expect(safeReturnPath('https://evil.example')).toBe('/match/demo');
-    expect(safeReturnPath(null)).toBe('/match/demo');
+    expect(safeReturnPath('//evil.example')).toBe('/');
+    expect(safeReturnPath('https://evil.example')).toBe('/');
+    expect(safeReturnPath(null)).toBe('/');
 
     rememberOAuthReturnPath('/match/demo?tab=chat');
     expect(window.sessionStorage.getItem(OAUTH_RETURN_KEY)).toBe('/match/demo?tab=chat');
     expect(consumeOAuthReturnPath()).toBe('/match/demo?tab=chat');
-    expect(consumeOAuthReturnPath()).toBe('/match/demo');
+    expect(consumeOAuthReturnPath()).toBe('/');
   });
 
   it('shows "or" divider and Continue with Google on Login and Signup when flag is true', async () => {

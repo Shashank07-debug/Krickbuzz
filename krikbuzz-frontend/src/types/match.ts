@@ -63,3 +63,86 @@ export interface MatchSummary {
 }
 
 export type MatchTab = 'feed' | 'predict' | 'chat' | 'ask' | 'stats';
+
+export type PlayerRole = 'BATTER' | 'BOWLER' | 'ALL_ROUNDER' | 'WICKET_KEEPER';
+
+export interface LineupPlayer {
+  id: number;
+  name: string;
+  role: PlayerRole;
+  battingOrder: number;
+}
+
+export interface LineupTeam {
+  name: string;
+  code: string;
+  players: LineupPlayer[];
+}
+
+export interface LineupsResponse {
+  teams: LineupTeam[];
+}
+
+export interface ScorecardBattingRow {
+  name: string;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  strikeRate: number;
+  out: boolean;
+  howOut: string | null;
+}
+
+export interface ScorecardBowlingRow {
+  name: string;
+  overs: string;
+  maidens: number;
+  runs: number;
+  wickets: number;
+  economy: number;
+}
+
+export interface ScorecardInnings {
+  innings: number;
+  battingTeam: string;
+  bowlingTeam: string;
+  card: {
+    batting: ScorecardBattingRow[];
+    bowling: ScorecardBowlingRow[];
+    total: number;
+    wickets: number;
+    overs: string;
+    extras: number;
+  };
+  yetToBat: string[];
+}
+
+export interface ScorecardResponse {
+  innings: ScorecardInnings[];
+}
+
+export interface PlayerCardResponse {
+  id: number;
+  name: string;
+  team: string;
+  teamCode: string;
+  role: PlayerRole;
+  inXi: boolean;
+  statsSource: string;
+  batting: {
+    balls: number;
+    runs: number;
+    fours: number;
+    sixes: number;
+    dismissals: number;
+    strikeRate: number;
+  };
+  bowling: {
+    overs: string;
+    runs: number;
+    wickets: number;
+    economy: number;
+  };
+  favouriteVotes: number;
+}

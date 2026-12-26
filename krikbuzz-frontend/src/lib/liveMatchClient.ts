@@ -22,6 +22,7 @@ import { ballRunsTotal } from './ballFormat';
 import { useMatchStore, type MatchStoreState } from '../stores/useMatchStore';
 import { useMotionStore } from '../stores/useMotionStore';
 import { useChatStore } from '../stores/useChatStore';
+import { useFavouriteStore } from '../stores/useFavouriteStore';
 import { usePredictionStore } from '../stores/usePredictionStore';
 import { readLastScorecard } from './scorecardCache';
 
@@ -124,6 +125,7 @@ export class LiveMatchClient {
     this.effectController.reset();
     useMotionStore.getState().resetEffects();
     useChatStore.getState().resetForMatch(matchId);
+    useFavouriteStore.getState().resetForMatch(matchId);
     this.getStore().resetForMatch(matchId);
 
     if (typeof window !== 'undefined') {
@@ -379,6 +381,7 @@ export class LiveMatchClient {
         break;
       }
       case 'heartbeat': {
+        if (msg.matchId && this.matchId && msg.matchId !== this.matchId) return;
         const res = store.ingestHeartbeat(msg.latestSeq, this.now());
         if (res.seqWentBackwards) {
           this.triggerRestart();
@@ -394,10 +397,17 @@ export class LiveMatchClient {
         break;
       }
       case 'leaderboard': {
+        if (msg.matchId && this.matchId && msg.matchId !== this.matchId) return;
         store.ingestLeaderboard(msg.rows);
         break;
       }
+      case 'favourites': {
+        if (msg.matchId && this.matchId && msg.matchId !== this.matchId) return;
+        useFavouriteStore.getState().ingestLiveFavourites(msg.matchId, msg.rows);
+        break;
+      }
       case 'over_scored': {
+        if (msg.matchId && this.matchId && msg.matchId !== this.matchId) return;
         store.ingestOverScored(msg);
         const settled = usePredictionStore
           .getState()
@@ -430,7 +440,7 @@ export class LiveMatchClient {
     this.backfillInFlight = true;
     try {
       const balls = await this.fetchBallsSinceFn(matchId, since, this.abortController?.signal);
-      if (this.stopped) return;
+      if (this.stopped || this.matchId !== matchId) return;
       for (const b of balls) {
         this.effectController.handleBall(b, 'backfill', {
           isDocumentVisible: this.isDocumentVisible(),
@@ -461,7 +471,7 @@ export class LiveMatchClient {
     this.metaRefetchInFlight = true;
     try {
       const match = await this.fetchMatchFn(matchId, this.abortController?.signal);
-      if (this.stopped) return;
+      if (this.stopped || this.matchId !== matchId) return;
 
       const store = this.getStore();
       if (store.maxSeenSeq > 0 && match.lastSeq < store.maxSeenSeq) {

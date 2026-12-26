@@ -60,6 +60,7 @@ export function PredictTab({
     setBoardError(null);
     void fetchLeaderboard(matchId, controller.signal)
       .then((rows) => {
+        if (controller.signal.aborted || useMatchStore.getState().matchId !== matchId) return;
         ingestLeaderboard(rows);
       })
       .catch((err) => {

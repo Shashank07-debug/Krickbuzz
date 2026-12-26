@@ -1,6 +1,37 @@
 import type { BallView, MatchSummary, MatchView } from '../types/match';
 
 const SCORECARD_CACHE_PREFIX = 'krikbuzz:lastScorecard:';
+const HUB_CACHE_KEY = 'krikbuzz:hubMatches';
+
+export interface CachedHubMatches {
+  matches: MatchView[];
+  savedAt: number;
+}
+
+export function saveHubMatches(matches: MatchView[], savedAt: number = Date.now()): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: CachedHubMatches = { matches, savedAt };
+    window.localStorage.setItem(HUB_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore quota or private-browsing storage failures
+  }
+}
+
+export function readHubMatches(): CachedHubMatches | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(HUB_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedHubMatches>;
+    if (!Array.isArray(parsed.matches) || typeof parsed.savedAt !== 'number') {
+      return null;
+    }
+    return { matches: parsed.matches, savedAt: parsed.savedAt };
+  } catch {
+    return null;
+  }
+}
 
 export interface CachedScorecard {
   matchId: string;
