@@ -58,7 +58,9 @@ public class SecurityConfig {
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/matches", "/api/matches/*",
                                 "/api/matches/*/balls", "/api/matches/*/leaderboard",
-                                "/api/matches/*/chat", "/api/matches/*/summary").permitAll()
+                                "/api/matches/*/chat", "/api/matches/*/summary", "/api/matches/*/chat", "/api/matches/*/summary",
+                                "/api/matches/*/lineups", "/api/matches/*/scorecard",
+                                "/api/matches/*/favourites", "/api/players/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login",
                                 "/api/auth/oauth/exchange").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/matches/*/ask").permitAll()
