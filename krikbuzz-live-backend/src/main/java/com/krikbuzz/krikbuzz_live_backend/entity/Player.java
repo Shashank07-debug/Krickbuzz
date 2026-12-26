@@ -26,4 +26,7 @@ public class Player {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private PlayerRole role;
+
+    @Column(name = "in_xi", nullable = false)
+    private boolean inXi;
 }

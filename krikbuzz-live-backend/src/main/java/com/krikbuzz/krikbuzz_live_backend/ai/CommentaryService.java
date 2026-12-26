@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 
 import com.krikbuzz.krikbuzz_live_backend.entity.*;
 import com.krikbuzz.krikbuzz_live_backend.repository.BallRepository;
+import com.krikbuzz.krikbuzz_live_backend.repository.MatchRepository;
 import com.krikbuzz.krikbuzz_live_backend.repository.PlayerRepository;
 import com.krikbuzz.krikbuzz_live_backend.websocket.*;
 import org.springframework.stereotype.Component;
@@ -27,14 +28,16 @@ public class CommentaryService {
     private final PlayerRepository players;
     private final BallSocketHandler socket;
     private final TransactionTemplate tx;
+    private final MatchRepository matches;
 
     public CommentaryService(LlmClient llm, BallRepository balls, PlayerRepository players,
-                             BallSocketHandler socket, TransactionTemplate tx) {
+                             BallSocketHandler socket, TransactionTemplate tx, MatchRepository matches) {
         this.llm = llm;
         this.balls = balls;
         this.players = players;
         this.socket = socket;
         this.tx = tx;
+        this.matches = matches;
     }
 
     @TransactionalEventListener
@@ -74,7 +77,10 @@ public class CommentaryService {
                 + "Use only the facts given for that ball. Do not use digits inside the text.";
 
         llm.ask(LlmClient.Priority.LOW, system, facts.toString()).ifPresent(reply -> {
-            List<String> names = players.findAllByOrderByTeamAscIdAsc().stream()
+            Match match = matches.findById(batch.get(0).getMatchId()).orElseThrow();
+            List<String> names = players
+                    .findByTeamInOrderByTeamAscIdAsc(List.of(match.getTeamA(), match.getTeamB()))
+                    .stream()
                     .flatMap(p -> Arrays.stream(p.getName().toLowerCase().split(" ")))
                     .toList();
             Set<Integer> done = new HashSet<>();

@@ -49,17 +49,17 @@ public class AskController {
         List<Ball> list = balls.findByMatchIdAndCycleAndInningsOrderBySeqAsc(
                 id, m.getCurrentCycle(), m.getCurrentInnings());
         if (list.isEmpty()) return reply("No balls have been bowled yet.");
-        return reply(answer(q, list));
+        return reply(answer(q, list, m));
     }
 
     private static ResponseEntity<Map<String, String>> reply(String answer) {
         return ResponseEntity.ok(Map.of("answer", answer));
     }
 
-    private String answer(String q, List<Ball> list) {
+    private String answer(String q, List<Ball> list, Match match) {
         Map<String, Integer> found = new HashMap<>();
         List<String> unknown = new ArrayList<>();
-        List<Player> roster = players.findAllByOrderByTeamAscIdAsc();
+        List<Player> roster = players.findByTeamInOrderByTeamAscIdAsc(List.of(match.getTeamA(), match.getTeamB()));
 
         for (String word : q.split("\\s+")) {
             if (KNOWN.contains(word) || word.matches("\\d+")) continue;
