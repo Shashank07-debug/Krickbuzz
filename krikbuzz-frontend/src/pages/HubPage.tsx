@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react';
 import { resolveTeamCode, useMatchesHub, useTeamCodes } from '../hooks/useMatchesHub';
 import { formatLastUpdated } from '../lib/scorecardCache';
+import { getTeamAccent } from '../lib/teamColors';
 import { useAuthStore } from '../stores/useAuthStore';
 import { SignOutDialog } from '../components/SignOutDialog';
 import type { MatchView } from '../types/match';
@@ -249,22 +250,46 @@ function MatchCard({
   const battingCode = match.innings === 1 ? codeA : codeB;
   const bowlingCode = match.innings === 1 ? codeB : codeA;
   const isPaused = match.status === 'PAUSED';
+  const accentA = getTeamAccent(codeA);
+  const accentB = getTeamAccent(codeB);
+  const battingAccent = match.innings === 1 ? accentA : accentB;
 
   return (
     <Link
       to={`/match/${encodeURIComponent(match.id)}`}
+      style={{
+        borderLeftColor: battingAccent.accent,
+      }}
       className={[
-        'pressable group block min-h-[44px] border bg-surface transition-colors hover:border-signal/70',
+        'pressable group block min-h-[44px] border border-l-[3px] bg-surface transition-colors hover:border-signal/70',
         featured ? 'border-signal/60 p-5' : 'border-line p-4',
       ].join(' ')}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2 font-mono text-[11px] font-semibold uppercase">
-          <span className="text-chalk">
-            {codeA} <span className="text-muted">v</span> {codeB}
+        <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] font-semibold uppercase">
+          <span
+            className="rounded-sm border px-1.5 py-0.5 text-[10px] leading-none font-bold"
+            style={{
+              color: accentA.accent,
+              backgroundColor: accentA.tint,
+              borderColor: accentA.border,
+            }}
+          >
+            {codeA}
+          </span>
+          <span className="text-muted">v</span>
+          <span
+            className="rounded-sm border px-1.5 py-0.5 text-[10px] leading-none font-bold"
+            style={{
+              color: accentB.accent,
+              backgroundColor: accentB.tint,
+              borderColor: accentB.border,
+            }}
+          >
+            {codeB}
           </span>
           {featured && (
-            <span className="shrink-0 rounded-sm border border-signal/50 bg-signal/10 px-1.5 py-0.5 text-[10px] text-signal">
+            <span className="ml-0.5 shrink-0 rounded-sm border border-signal/50 bg-signal/10 px-1.5 py-0.5 text-[10px] leading-none text-signal">
               Featured
             </span>
           )}
@@ -289,11 +314,16 @@ function MatchCard({
       <div className="mt-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-[13px] font-medium text-muted">
-            <span className="font-mono text-[11px] font-semibold text-chalk">{battingCode}</span>{' '}
+            <span
+              className="font-mono text-[11px] font-bold"
+              style={{ color: battingAccent.accent }}
+            >
+              {battingCode}
+            </span>{' '}
             {battingTeam}
           </p>
           <p className="mt-0.5 truncate text-[12px] text-muted/85">
-            vs <span className="font-mono text-[10px] text-chalk/80">{bowlingCode}</span>{' '}
+            vs <span className="font-mono text-[10px] font-semibold text-chalk/85">{bowlingCode}</span>{' '}
             {bowlingTeam}
           </p>
         </div>

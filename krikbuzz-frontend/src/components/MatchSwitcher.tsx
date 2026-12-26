@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { SquaresFour } from '@phosphor-icons/react';
 import { resolveTeamCode, useMatchesHub, useTeamCodes } from '../hooks/useMatchesHub';
+import { getTeamAccent } from '../lib/teamColors';
 
 interface MatchSwitcherProps {
   currentMatchId: string;
@@ -13,7 +14,7 @@ export function MatchSwitcher({ currentMatchId }: MatchSwitcherProps) {
   return (
     <nav
       aria-label="Quick match switcher"
-      className="border-b border-line/70 bg-surface/80"
+      className="min-h-[53px] border-b border-line/70 bg-surface/80"
     >
       <div className="no-scrollbar mx-auto flex w-full max-w-[768px] items-center gap-1.5 overflow-x-auto px-4 py-1">
         <Link
@@ -28,14 +29,17 @@ export function MatchSwitcher({ currentMatchId }: MatchSwitcherProps) {
           const active = m.id === currentMatchId;
           const codeA = resolveTeamCode(m.teamA, teamCodes);
           const codeB = resolveTeamCode(m.teamB, teamCodes);
+          const battingCode = m.innings === 1 ? codeA : codeB;
+          const accent = getTeamAccent(battingCode);
           const live = m.status === 'LIVE';
           return (
             <Link
               key={m.id}
               to={`/match/${encodeURIComponent(m.id)}`}
               aria-current={active ? 'page' : undefined}
+              style={{ borderLeftColor: active ? undefined : accent.accent }}
               className={[
-                'pressable inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[10px] font-semibold whitespace-nowrap uppercase',
+                'pressable inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-sm border border-l-[3px] px-2.5 font-mono text-[10px] font-semibold whitespace-nowrap uppercase',
                 active
                   ? 'border-signal bg-signal/15 text-signal'
                   : 'border-line bg-pitch/70 text-muted hover:border-line-strong hover:text-chalk',

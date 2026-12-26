@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Broadcast, CaretRight, CircleNotch, Pause, WifiSlash } from '@phosphor-icons/react';
 import type { BallView, ConnectionState, MatchView } from '../types/match';
 import { getTeamInitials } from '../lib/ballFormat';
+import { getTeamAccent } from '../lib/teamColors';
 import { useMotionStore } from '../stores/useMotionStore';
 import { OverStrip } from './OverStrip';
 import { ScoreDigitRoll } from './ScoreDigitRoll';
@@ -47,6 +48,8 @@ export function Scoreboard({
   const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
   const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
   const battingCode = teamCodes?.[battingTeam] ?? getTeamInitials(battingTeam);
+  const bowlingCode = teamCodes?.[bowlingTeam] ?? getTeamInitials(bowlingTeam);
+  const battingAccent = getTeamAccent(battingCode);
   const conn = CONNECTION_META[connectionState];
   const isPaused = match.status === 'PAUSED';
   const showAsCached = isCached || connectionState === 'offline';
@@ -88,8 +91,15 @@ export function Scoreboard({
           /* Compact pinned strip when user scrolls down the ball feed */
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-1.5">
-              <div className="flex min-w-0 items-baseline gap-1.5">
-                <span className="shrink-0 font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span
+                  className="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase"
+                  style={{
+                    color: battingAccent.accent,
+                    backgroundColor: battingAccent.tint,
+                    borderColor: battingAccent.border,
+                  }}
+                >
                   {battingCode}
                 </span>
                 <span className="shrink-0 whitespace-nowrap font-display text-[28px] leading-none font-extrabold tracking-tight text-chalk tnum">
@@ -131,7 +141,11 @@ export function Scoreboard({
                   /
                 </span>
                 <span className="min-w-0 truncate text-[12px] text-muted">
-                  vs {bowlingTeam}
+                  vs{' '}
+                  <span className="font-mono text-[10px] font-semibold text-chalk/85">
+                    {bowlingCode}
+                  </span>{' '}
+                  {bowlingTeam}
                 </span>
               </div>
               <StatusBadge
@@ -144,9 +158,21 @@ export function Scoreboard({
 
             <div className="mt-1.5 flex items-end justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold tracking-wide text-muted uppercase">
-                  {battingTeam}
-                </p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase"
+                    style={{
+                      color: battingAccent.accent,
+                      backgroundColor: battingAccent.tint,
+                      borderColor: battingAccent.border,
+                    }}
+                  >
+                    {battingCode}
+                  </span>
+                  <p className="truncate text-[13px] font-semibold tracking-wide text-muted uppercase">
+                    {battingTeam}
+                  </p>
+                </div>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <h1 className="font-display text-[68px] leading-[0.84] font-black tracking-tight text-chalk tnum">
                     <ScoreDigitRoll value={match.score.runs} />

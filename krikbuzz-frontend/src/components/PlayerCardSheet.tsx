@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowClockwise, CircleNotch, Heart, X } from '@phosphor-icons/react';
 import { ApiError, fetchPlayerCard } from '../lib/api';
+import { getTeamAccent } from '../lib/teamColors';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useFavouriteStore } from '../stores/useFavouriteStore';
 import type { PlayerCardResponse, PlayerRole } from '../types/match';
@@ -14,6 +15,7 @@ interface PlayerCardSheetProps {
   voteError: string | null;
   voteOk: string | null;
   onVote: (playerId: number, playerName?: string) => Promise<boolean>;
+  onSeeRanking?: () => void;
   onClose: () => void;
 }
 
@@ -34,6 +36,7 @@ export default function PlayerCardSheet({
   voteError,
   voteOk,
   onVote,
+  onSeeRanking,
   onClose,
 }: PlayerCardSheetProps) {
   const location = useLocation();
@@ -156,6 +159,7 @@ export default function PlayerCardSheet({
   const isMyPick = myPlayerId !== null && myPlayerId === playerId;
   const isVotingThis = votingPlayerId === playerId;
   const displayedVotes = liveFavRow ? liveFavRow.votes : card?.favouriteVotes ?? 0;
+  const teamAccent = getTeamAccent(card?.teamCode);
 
   return (
     <div
@@ -172,9 +176,10 @@ export default function PlayerCardSheet({
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
           paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))',
+          borderTopColor: card ? teamAccent.accent : undefined,
         }}
         className={[
-          'w-full max-w-[520px] rounded-t-md border border-b-0 border-line-strong bg-surface px-4 pt-2 shadow-2xl',
+          'max-h-[90dvh] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-t-md border border-t-[3px] border-b-0 border-line-strong bg-surface px-4 pt-2 shadow-2xl',
           dragY === 0 ? 'transition-transform duration-200 ease-out' : '',
         ].join(' ')}
       >
@@ -196,7 +201,14 @@ export default function PlayerCardSheet({
             {card ? (
               <>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-sm border border-signal/60 bg-signal/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-signal uppercase">
+                  <span
+                    className="rounded-sm border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase"
+                    style={{
+                      color: teamAccent.accent,
+                      backgroundColor: teamAccent.tint,
+                      borderColor: teamAccent.border,
+                    }}
+                  >
                     {card.teamCode}
                   </span>
                   <span className="font-mono text-[10px] text-muted uppercase">
@@ -205,7 +217,7 @@ export default function PlayerCardSheet({
                 </div>
                 <h2
                   id="player-sheet-title"
-                  className="mt-1 truncate font-display text-[34px] leading-[0.95] font-black text-chalk uppercase"
+                  className="mt-1 line-clamp-2 break-words font-display text-[34px] leading-[0.95] font-black text-chalk uppercase"
                 >
                   {card.name}
                 </h2>
@@ -346,6 +358,16 @@ export default function PlayerCardSheet({
                   <p role="status" className="text-[12px] font-medium text-signal">
                     {voteOk}
                   </p>
+                )}
+
+                {(isMyPick || voteOk) && onSeeRanking && (
+                  <button
+                    type="button"
+                    onClick={onSeeRanking}
+                    className="pressable inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-line-strong bg-pitch px-4 font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase hover:border-signal/70 hover:text-signal"
+                  >
+                    See ranking
+                  </button>
                 )}
               </section>
             </div>

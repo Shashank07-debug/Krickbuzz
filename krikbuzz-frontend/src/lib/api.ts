@@ -98,13 +98,59 @@ export async function parseApiError(response: Response): Promise<ApiError> {
   });
 }
 
+export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  const callerSignal = init.signal ?? undefined;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onCallerAbort = () => {
+    controller.abort(callerSignal?.reason);
+  };
+
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      throw callerSignal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
+    callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (timedOut && !callerSignal?.aborted) {
+      throw new ApiError({
+        status: 408,
+        error: 'TIMEOUT',
+        message: 'Request timed out. Check your connection and tap retry.',
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) {
+      callerSignal.removeEventListener('abort', onCallerAbort);
+    }
+  }
+}
+
 async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = {
     method: 'GET',
     headers: { Accept: 'application/json' },
     ...(signal ? { signal } : {}),
   };
-  const response = await fetch(`${ENV.apiUrl}${path}`, init);
+  const response = await fetchWithTimeout(`${ENV.apiUrl}${path}`, init);
   if (!response.ok) {
     throw await parseApiError(response);
   }
@@ -173,7 +219,7 @@ export async function fetchMyFavourite(
     },
     ...(signal ? { signal } : {}),
   };
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${ENV.apiUrl}/api/matches/${encodeURIComponent(matchId)}/favourite`,
     init
   );
@@ -222,7 +268,7 @@ export async function fetchSummary(
     headers: { Accept: 'application/json' },
     ...(signal ? { signal } : {}),
   };
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     `${ENV.apiUrl}/api/matches/${encodeURIComponent(matchId)}/summary`,
     init
   );
@@ -265,7 +311,7 @@ async function apiPost<T>(
     body: JSON.stringify(body),
     ...(signal ? { signal } : {}),
   };
-  const response = await fetch(`${ENV.apiUrl}${path}`, init);
+  const response = await fetchWithTimeout(`${ENV.apiUrl}${path}`, init);
   if (!response.ok) {
     throw await parseApiError(response);
   }
@@ -300,7 +346,7 @@ export async function apiMe(token: string, signal?: AbortSignal): Promise<UserDt
     },
     ...(signal ? { signal } : {}),
   };
-  const response = await fetch(`${ENV.apiUrl}/api/auth/me`, init);
+  const response = await fetchWithTimeout(`${ENV.apiUrl}/api/auth/me`, init);
   if (!response.ok) {
     throw await parseApiError(response);
   }

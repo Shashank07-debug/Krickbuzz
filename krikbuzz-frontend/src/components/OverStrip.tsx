@@ -93,7 +93,7 @@ export function OverStrip({
                 {badge.label}
               </span>
               {!compact && badge.sublabel && (
-                <span className="mt-0.5 font-mono text-[9px] leading-none font-medium tracking-wide uppercase opacity-95">
+                <span className="mt-0.5 font-mono text-[10px] leading-none font-medium tracking-wide uppercase opacity-95">
                   {badge.sublabel}
                 </span>
               )}

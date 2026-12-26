@@ -59,7 +59,7 @@ export function LoginPage() {
         className="mb-6 inline-flex min-h-[44px] w-fit items-center gap-1.5 font-mono text-[11px] font-semibold text-muted uppercase hover:text-chalk"
       >
         <ArrowLeft size={14} weight="bold" aria-hidden="true" />
-        Back to match
+        {returnTo === '/' ? 'Back to hub' : 'Back to match'}
       </Link>
 
       <p className="font-mono text-[11px] font-semibold tracking-wider text-signal uppercase">
@@ -69,7 +69,7 @@ export function LoginPage() {
         Sign in
       </h1>
       <p className="mt-2 text-[14px] leading-relaxed text-muted">
-        Sign in to send chat messages and predict overs. Watching live needs no account.
+        Sign in to vote, chat, and predict overs. Watching live needs no account.
       </p>
 
       {notice && (

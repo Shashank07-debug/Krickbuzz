@@ -32,7 +32,7 @@ import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
 import { PredictTab } from '../components/tabs/PredictTab';
 import { ChatTab } from '../components/tabs/ChatTab';
 import { AskTab } from '../components/tabs/AskTab';
-import { FanFavouriteSection } from '../components/FanFavouriteSection';
+import type { StatsView } from '../components/tabs/StatsTab';
 import { SignOutDialog } from '../components/SignOutDialog';
 import { formatLastUpdated } from '../lib/scorecardCache';
 
@@ -47,16 +47,23 @@ const LazyDevPanel = import.meta.env.DEV
   : null;
 
 const VALID_TABS: MatchTab[] = ['feed', 'predict', 'chat', 'ask', 'stats'];
+const VALID_STATS_VIEWS: StatsView[] = ['scorecard', 'lineups', 'charts', 'favourites'];
 
 function parseTab(raw: string | null): MatchTab {
   if (raw && VALID_TABS.includes(raw as MatchTab)) return raw as MatchTab;
   return 'feed';
 }
 
+function parseStatsView(raw: string | null): StatsView {
+  if (raw && VALID_STATS_VIEWS.includes(raw as StatsView)) return raw as StatsView;
+  return 'scorecard';
+}
+
 export function MatchPage() {
   const { id = 'demo' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<MatchTab>(() => parseTab(searchParams.get('tab')));
+  const [statsView, setStatsView] = useState<StatsView>(() => parseStatsView(searchParams.get('view')));
   const [showCompactOverlay, setShowCompactOverlay] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const scoreboardSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -69,6 +76,10 @@ export function MatchPage() {
     const tabParam = searchParams.get('tab');
     if (tabParam) {
       setActiveTab(parseTab(tabParam));
+    }
+    const viewParam = searchParams.get('view');
+    if (viewParam) {
+      setStatsView(parseStatsView(viewParam));
     }
   }, [searchParams]);
 
@@ -84,8 +95,21 @@ export function MatchPage() {
     const next = new URLSearchParams(searchParams);
     if (tab === 'feed') next.delete('tab');
     else next.set('tab', tab);
+    if (tab !== 'stats') next.delete('view');
     setSearchParams(next, { replace: true });
   };
+
+  const handleStatsViewChange = useCallback(
+    (view: StatsView) => {
+      setStatsView(view);
+      const next = new URLSearchParams(searchParams);
+      next.set('tab', 'stats');
+      if (view === 'scorecard') next.delete('view');
+      else next.set('view', view);
+      setSearchParams(next, { replace: true });
+    },
+    [searchParams, setSearchParams]
+  );
 
   // Dev-only edge-case stress fixture (?fixture=stress). Completely absent in production builds.
   const useStressFixture =
@@ -165,6 +189,17 @@ export function MatchPage() {
   const closePlayer = useCallback(() => {
     const next = new URLSearchParams(searchParams);
     next.delete('player');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const handleSeeRanking = useCallback(() => {
+    setActiveTab('stats');
+    setStatsView('favourites');
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const next = new URLSearchParams(searchParams);
+    next.delete('player');
+    next.set('tab', 'stats');
+    next.set('view', 'favourites');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
@@ -347,7 +382,7 @@ export function MatchPage() {
             <button
               type="button"
               onClick={retry}
-              className="pressable shrink-0 font-mono text-[11px] font-semibold text-signal underline"
+              className="pressable inline-flex min-h-[44px] shrink-0 items-center px-1 font-mono text-[11px] font-semibold text-signal underline"
             >
               Retry
             </button>
@@ -446,26 +481,13 @@ export function MatchPage() {
         )}
 
         {activeTab === 'predict' && match && (
-          <>
-            <PredictTab
-              key={id}
-              matchId={id}
-              match={match}
-              currentOverBalls={currentOverBalls}
-              onRefetchMatch={refreshMatch}
-            />
-            <div className="mx-auto -mt-24 w-full max-w-[768px] px-4 pb-28">
-              <FanFavouriteSection
-                rows={favourites.rows}
-                myPlayerId={favourites.myPlayerId}
-                loading={favourites.loadingList}
-                error={favourites.listError}
-                teamCodes={matchTeamCodes}
-                onSelectPlayer={openPlayer}
-                onRetry={favourites.reloadList}
-              />
-            </div>
-          </>
+          <PredictTab
+            key={id}
+            matchId={id}
+            match={match}
+            currentOverBalls={currentOverBalls}
+            onRefetchMatch={refreshMatch}
+          />
         )}
 
         {activeTab === 'chat' && <ChatTab key={id} matchId={id} />}
@@ -487,8 +509,18 @@ export function MatchPage() {
               summary={summary}
               innings={match.innings}
               playerLookup={playerLookup}
+              teamCodes={matchTeamCodes}
               myPlayerId={favourites.myPlayerId}
               onSelectPlayer={openPlayer}
+              view={statsView}
+              onViewChange={handleStatsViewChange}
+              favourites={{
+                rows: favourites.rows,
+                myPlayerId: favourites.myPlayerId,
+                loading: favourites.loadingList,
+                error: favourites.listError,
+                onRetry: favourites.reloadList,
+              }}
             />
           </Suspense>
         )}
@@ -505,6 +537,7 @@ export function MatchPage() {
             voteError={favourites.voteError}
             voteOk={favourites.voteOk}
             onVote={favourites.voteForPlayer}
+            onSeeRanking={handleSeeRanking}
             onClose={closePlayer}
           />
         </Suspense>

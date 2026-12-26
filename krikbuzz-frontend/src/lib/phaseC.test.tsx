@@ -11,6 +11,7 @@ import { useFavouriteStore } from '../stores/useFavouriteStore';
 import PlayerCardSheet from '../components/PlayerCardSheet';
 import { FanFavouriteSection } from '../components/FanFavouriteSection';
 import { Scoreboard } from '../components/Scoreboard';
+import StatsTab from '../components/tabs/StatsTab';
 
 function makeValidJwt(): string {
   const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -142,9 +143,10 @@ describe('PlayerCardSheet', () => {
     });
   });
 
-  it('shows vote, switch vote, and already-picked states for signed-in fans', async () => {
+  it('shows vote, switch vote, already-picked, and See ranking states for signed-in fans', async () => {
     vi.spyOn(apiModule, 'fetchPlayerCard').mockResolvedValue(makePlayerCard());
     const onVote = vi.fn(async () => true);
+    const onSeeRanking = vi.fn();
     useAuthStore.getState().setSession(makeValidJwt(), {
       id: 7,
       email: 'fan@example.com',
@@ -162,12 +164,14 @@ describe('PlayerCardSheet', () => {
           voteError={null}
           voteOk={null}
           onVote={onVote}
+          onSeeRanking={onSeeRanking}
           onClose={vi.fn()}
         />
       </MemoryRouter>
     );
 
     const voteBtn = await screen.findByRole('button', { name: /vote fan favourite/i });
+    expect(screen.queryByRole('button', { name: /see ranking/i })).toBeNull();
     fireEvent.click(voteBtn);
     expect(onVote).toHaveBeenCalledWith(208, 'Virat Kohli');
 
@@ -181,6 +185,7 @@ describe('PlayerCardSheet', () => {
           voteError={null}
           voteOk={null}
           onVote={onVote}
+          onSeeRanking={onSeeRanking}
           onClose={vi.fn()}
         />
       </MemoryRouter>
@@ -195,13 +200,17 @@ describe('PlayerCardSheet', () => {
           myPlayerId={208}
           votingPlayerId={null}
           voteError={null}
-          voteOk={null}
+          voteOk="Voted for Virat Kohli."
           onVote={onVote}
+          onSeeRanking={onSeeRanking}
           onClose={vi.fn()}
         />
       </MemoryRouter>
     );
     expect(screen.getByText(/your fan favourite/i)).toBeInTheDocument();
+    const seeRankingBtn = screen.getByRole('button', { name: /see ranking/i });
+    fireEvent.click(seeRankingBtn);
+    expect(onSeeRanking).toHaveBeenCalledTimes(1);
   });
 
   it('closes on backdrop click and swipe-down gesture', async () => {
@@ -360,27 +369,73 @@ describe('useMatchFavourites, WS updates, logout, and match switching', () => {
     expect(useFavouriteStore.getState().rows).toHaveLength(0);
   });
 
-  it('renders FanFavouriteSection ranking and triggers player open on tap', () => {
+  it('renders FanFavouriteSection ranking labelled for this match and triggers player open on tap', () => {
     const onSelectPlayer = vi.fn();
     render(
       <FanFavouriteSection
         rows={[
           { rank: 1, playerId: 208, name: 'Virat Kohli', team: 'Royal Challengers Bengaluru', votes: 4 },
+          { rank: 2, playerId: 207, name: 'Phil Salt', team: 'Royal Challengers Bengaluru', votes: 3 },
+          { rank: 3, playerId: 23, name: 'Rachin Ravindra', team: 'Chennai Super Kings', votes: 2 },
+          { rank: 4, playerId: 26, name: 'Shivam Dube', team: 'Chennai Super Kings', votes: 2 },
+          { rank: 5, playerId: 27, name: 'Vijay Shankar', team: 'Chennai Super Kings', votes: 1 },
+          { rank: 6, playerId: 209, name: 'Devdutt Padikkal', team: 'Royal Challengers Bengaluru', votes: 1 },
         ]}
         myPlayerId={208}
         loading={false}
         error={null}
-        teamCodes={{ 'Royal Challengers Bengaluru': 'RCB' }}
+        teamCodes={{ 'Royal Challengers Bengaluru': 'RCB', 'Chennai Super Kings': 'CSK' }}
         onSelectPlayer={onSelectPlayer}
         onRetry={vi.fn()}
       />
     );
 
+    expect(screen.getByText(/this match's live ranking/i)).toBeInTheDocument();
     const btn = screen.getByRole('button', { name: /virat kohli/i });
     expect(btn).toHaveTextContent('RCB');
     expect(btn).toHaveTextContent(/your pick/i);
+    expect(screen.getByRole('button', { name: /devdutt padikkal/i })).toBeInTheDocument();
     fireEvent.click(btn);
     expect(onSelectPlayer).toHaveBeenCalledWith(208);
+  });
+
+  it('renders Favourites as a 4th Stats sub-tab and updates on tab switch', () => {
+    const onViewChange = vi.fn();
+    const onSelectPlayer = vi.fn();
+    render(
+      <StatsTab
+        matchId="demo"
+        balls={[]}
+        summary={null}
+        innings={1}
+        teamCodes={{ 'Royal Challengers Bengaluru': 'RCB' }}
+        onSelectPlayer={onSelectPlayer}
+        view="favourites"
+        onViewChange={onViewChange}
+        favourites={{
+          rows: [
+            { rank: 1, playerId: 208, name: 'Virat Kohli', team: 'Royal Challengers Bengaluru', votes: 7 },
+          ],
+          myPlayerId: 208,
+          loading: false,
+          error: null,
+          onRetry: vi.fn(),
+        }}
+      />
+    );
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      'Scorecard',
+      'Lineups',
+      'Charts',
+      'Favourites',
+    ]);
+    expect(tabs[3]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/this match's live ranking/i)).toBeInTheDocument();
+    expect(screen.getByText('7 votes')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Scorecard' }));
+    expect(onViewChange).toHaveBeenCalledWith('scorecard');
   });
 });
 

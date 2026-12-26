@@ -7,12 +7,15 @@ import {
 } from '../lib/api';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useFavouriteStore } from '../stores/useFavouriteStore';
+import type { FavouriteRow } from '../types/live';
+
+const EMPTY_FAVOURITES: FavouriteRow[] = [];
 
 export function useMatchFavourites(matchId: string) {
   const token = useAuthStore((s) => s.token);
   const logout = useAuthStore((s) => s.logout);
 
-  const rows = useFavouriteStore((s) => (s.matchId === matchId ? s.rows : []));
+  const rows = useFavouriteStore((s) => (s.matchId === matchId ? s.rows : EMPTY_FAVOURITES));
   const myPlayerId = useFavouriteStore((s) => (s.matchId === matchId ? s.myPlayerId : null));
   const setFavourites = useFavouriteStore((s) => s.setFavourites);
   const setMyPlayerId = useFavouriteStore((s) => s.setMyPlayerId);

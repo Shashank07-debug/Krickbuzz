@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SignOutDialog } from './SignOutDialog';
 import { HubPage } from '../pages/HubPage';
@@ -162,7 +162,9 @@ describe('SignOutDialog', () => {
       </QueryClientProvider>
     );
 
-    await useAuthStore.getState().verifySession();
+    await act(async () => {
+      await useAuthStore.getState().verifySession();
+    });
 
     await waitFor(() => {
       expect(useAuthStore.getState().token).toBeNull();

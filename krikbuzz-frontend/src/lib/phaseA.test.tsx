@@ -313,7 +313,7 @@ describe('Phase A: HubPage', () => {
     renderWithQuery(<HubPage />);
 
     expect(await screen.findByText(/featured/i)).toBeInTheDocument();
-    expect(await screen.findByText('PBKS')).toBeInTheDocument();
+    expect((await screen.findAllByText('PBKS')).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: /open match/i })).toHaveLength(5);
     expect(screen.getByText('1/5 live')).toBeInTheDocument();
   });

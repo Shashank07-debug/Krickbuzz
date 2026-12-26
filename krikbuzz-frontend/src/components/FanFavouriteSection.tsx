@@ -1,4 +1,5 @@
 import { ArrowClockwise, CircleNotch, Heart } from '@phosphor-icons/react';
+import { getTeamAccent } from '../lib/teamColors';
 import type { FavouriteRow } from '../types/live';
 
 interface FanFavouriteSectionProps {
@@ -22,22 +23,38 @@ export function FanFavouriteSection({
 }: FanFavouriteSectionProps) {
   return (
     <section
-      aria-label="Fan favourite ranking"
+      aria-label="Fan favourite ranking for this match"
       className="border border-line bg-surface p-4"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Heart size={15} weight="fill" className="text-signal" aria-hidden="true" />
-          <h3 className="font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
-            Fan favourite
-          </h3>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <Heart size={15} weight="fill" className="shrink-0 text-signal" aria-hidden="true" />
+            <h3 className="font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
+              Fan favourite
+            </h3>
+          </div>
+          <p className="mt-1 font-mono text-[10px] text-muted">
+            This match's live ranking · tap a player to open their card
+          </p>
         </div>
         {loading && (
-          <CircleNotch size={13} weight="bold" className="animate-spin text-muted" aria-hidden="true" />
+          <CircleNotch
+            size={14}
+            weight="bold"
+            className="mt-0.5 shrink-0 animate-spin text-muted"
+            aria-label="Loading favourites"
+          />
         )}
       </div>
 
-      {error && rows.length === 0 ? (
+      {loading && rows.length === 0 ? (
+        <div className="mt-3 flex flex-col gap-2" aria-busy="true">
+          <div className="h-11 animate-pulse rounded-sm bg-pitch/60" />
+          <div className="h-11 animate-pulse rounded-sm bg-pitch/60" />
+          <div className="h-11 animate-pulse rounded-sm bg-pitch/60" />
+        </div>
+      ) : error && rows.length === 0 ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p role="alert" className="text-[13px] text-wicket">
             {error}
@@ -52,21 +69,22 @@ export function FanFavouriteSection({
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <p className="mt-2.5 text-[13px] text-muted">
-          No votes yet. Tap any player in the scoreboard, feed, scorecard, or lineups to vote.
+        <p className="mt-3 text-[13px] leading-relaxed text-muted">
+          No votes for this match yet. Tap any player in the scoreboard, feed, scorecard, or lineups to vote.
         </p>
       ) : (
         <ol className="mt-3 divide-y divide-line">
-          {rows.slice(0, 5).map((row) => {
+          {rows.map((row) => {
             const isMine = myPlayerId !== null && myPlayerId === row.playerId;
             const code = teamCodes[row.team];
+            const accent = getTeamAccent(code);
             return (
               <li key={row.playerId}>
                 <button
                   type="button"
                   onClick={() => onSelectPlayer(row.playerId)}
                   className={[
-                    'pressable flex min-h-[44px] w-full items-center justify-between gap-2 px-2 py-2 text-left transition-colors hover:bg-pitch/60',
+                    'pressable flex min-h-[44px] w-full items-center justify-between gap-2 px-2 py-2.5 text-left transition-colors hover:bg-pitch/60',
                     isMine ? 'border-l-2 border-signal bg-signal/10' : '',
                   ].join(' ')}
                 >
@@ -75,13 +93,29 @@ export function FanFavouriteSection({
                       #{row.rank}
                     </span>
                     <div className="min-w-0">
-                      <span className="block truncate text-[13px] font-semibold text-chalk">
+                      <span
+                        title={row.name}
+                        className="block truncate text-[13px] font-semibold text-chalk"
+                      >
                         {row.name}
                       </span>
-                      <span className="block truncate font-mono text-[10px] text-muted uppercase">
-                        {code ? `${code} · ` : ''}
-                        {row.team}
-                        {isMine ? ' · Your pick' : ''}
+                      <span className="mt-0.5 flex min-w-0 items-center gap-1.5 font-mono text-[10px] text-muted uppercase">
+                        {code && (
+                          <span
+                            className="shrink-0 rounded-sm border px-1 py-0.5 leading-none font-bold"
+                            style={{
+                              color: accent.accent,
+                              backgroundColor: accent.tint,
+                              borderColor: accent.border,
+                            }}
+                          >
+                            {code}
+                          </span>
+                        )}
+                        <span className="truncate">
+                          {row.team}
+                          {isMine ? ' · Your pick' : ''}
+                        </span>
                       </span>
                     </div>
                   </div>

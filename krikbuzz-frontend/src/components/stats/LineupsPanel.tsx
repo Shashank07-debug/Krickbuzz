@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowClockwise, CircleNotch, Heart } from '@phosphor-icons/react';
 import { fetchLineups } from '../../lib/api';
+import { getTeamAccent } from '../../lib/teamColors';
 import type { PlayerRole } from '../../types/match';
 
 interface LineupsPanelProps {
@@ -77,15 +78,24 @@ export default function LineupsPanel({
     <div className="flex flex-col gap-4">
       {teams.map((team) => {
         const sorted = [...team.players].sort((a, b) => a.battingOrder - b.battingOrder);
+        const accent = getTeamAccent(team.code);
         return (
           <section
             key={team.code || team.name}
             aria-label={`${team.name} playing XI`}
-            className="border border-line bg-surface"
+            style={{ borderTopColor: accent.accent }}
+            className="border border-t-[2px] border-line bg-surface"
           >
             <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 rounded-sm border border-signal/60 bg-signal/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-signal uppercase">
+                <span
+                  className="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase"
+                  style={{
+                    color: accent.accent,
+                    backgroundColor: accent.tint,
+                    borderColor: accent.border,
+                  }}
+                >
                   {team.code}
                 </span>
                 <h3 className="truncate text-[14px] font-bold text-chalk">

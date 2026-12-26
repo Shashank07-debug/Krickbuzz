@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
 import { ArrowClockwise, CircleNotch } from '@phosphor-icons/react';
 import { useMatchScorecard } from '../../hooks/useMatchScorecard';
+import { getTeamInitials } from '../../lib/ballFormat';
 import { resolvePlayerId, type PlayerLookupMap } from '../../lib/playerLookup';
+import { getTeamAccent } from '../../lib/teamColors';
 import { useMatchStore } from '../../stores/useMatchStore';
 import type { ScorecardInnings } from '../../types/match';
 
 interface ScorecardPanelProps {
   matchId: string;
   playerLookup?: PlayerLookupMap;
+  teamCodes?: Record<string, string>;
   onSelectPlayer?: (playerId: number) => void;
 }
 
 export default function ScorecardPanel({
   matchId,
   playerLookup,
+  teamCodes,
   onSelectPlayer,
 }: ScorecardPanelProps) {
   const latestSeq = useMatchStore((s) => s.maxSeenSeq);
@@ -102,6 +106,11 @@ export default function ScorecardPanel({
   }
 
   const { card } = activeInnings;
+  const battingCode =
+    teamCodes?.[activeInnings.battingTeam] ?? getTeamInitials(activeInnings.battingTeam);
+  const bowlingCode =
+    teamCodes?.[activeInnings.bowlingTeam] ?? getTeamInitials(activeInnings.bowlingTeam);
+  const battingAccent = getTeamAccent(battingCode);
 
   return (
     <div className="flex flex-col gap-4">
@@ -160,16 +169,31 @@ export default function ScorecardPanel({
       )}
 
       {/* Innings total banner */}
-      <section className="flex items-end justify-between gap-3 border border-line bg-surface p-4">
+      <section
+        style={{ borderLeftColor: battingAccent.accent }}
+        className="flex items-end justify-between gap-3 border border-l-[3px] border-line bg-surface p-4"
+      >
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-semibold tracking-wider text-signal uppercase">
-            Innings {activeInnings.innings}
-          </p>
-          <h3 className="mt-0.5 truncate text-[16px] font-bold text-chalk">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className="shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold uppercase"
+              style={{
+                color: battingAccent.accent,
+                backgroundColor: battingAccent.tint,
+                borderColor: battingAccent.border,
+              }}
+            >
+              {battingCode}
+            </span>
+            <p className="font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
+              Innings {activeInnings.innings}
+            </p>
+          </div>
+          <h3 className="mt-1 truncate text-[16px] font-bold text-chalk">
             {activeInnings.battingTeam}
           </h3>
           <p className="mt-0.5 truncate font-mono text-[11px] text-muted">
-            vs {activeInnings.bowlingTeam}
+            vs {bowlingCode} · {activeInnings.bowlingTeam}
           </p>
         </div>
         <div className="shrink-0 text-right tnum">
@@ -208,6 +232,7 @@ export default function ScorecardPanel({
                     <button
                       type="button"
                       onClick={() => onSelectPlayer(pid)}
+                      title={row.name}
                       className="max-w-full truncate text-left font-sans text-[13px] font-semibold text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
                     >
                       {row.name}
@@ -216,7 +241,7 @@ export default function ScorecardPanel({
                       )}
                     </button>
                   ) : (
-                    <p className="truncate font-sans text-[13px] font-semibold text-chalk">
+                    <p title={row.name} className="truncate font-sans text-[13px] font-semibold text-chalk">
                       {row.name}
                       {!row.out && (
                         <span className="ml-1 font-mono text-[10px] text-signal">*</span>
@@ -271,14 +296,14 @@ export default function ScorecardPanel({
                     key={name}
                     type="button"
                     onClick={() => onSelectPlayer(pid)}
-                    className="pressable inline-flex min-h-[36px] items-center rounded-sm border border-line bg-pitch/60 px-2.5 text-[12px] text-chalk/90 hover:border-signal/60"
+                    className="pressable inline-flex min-h-[44px] items-center rounded-sm border border-line bg-pitch/60 px-3 text-[12px] text-chalk/90 hover:border-signal/60"
                   >
                     {name}
                   </button>
                 ) : (
                   <span
                     key={name}
-                    className="inline-flex min-h-[36px] items-center rounded-sm border border-line bg-pitch/40 px-2.5 text-[12px] text-muted"
+                    className="inline-flex min-h-[44px] items-center rounded-sm border border-line bg-pitch/40 px-3 text-[12px] text-muted"
                   >
                     {name}
                   </span>
@@ -316,12 +341,13 @@ export default function ScorecardPanel({
                   <button
                     type="button"
                     onClick={() => onSelectPlayer(pid)}
+                    title={row.name}
                     className="max-w-full truncate pr-1 text-left font-sans text-[13px] font-semibold text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
                   >
                     {row.name}
                   </button>
                 ) : (
-                  <span className="truncate pr-1 font-sans text-[13px] font-semibold text-chalk">
+                  <span title={row.name} className="truncate pr-1 font-sans text-[13px] font-semibold text-chalk">
                     {row.name}
                   </span>
                 )}

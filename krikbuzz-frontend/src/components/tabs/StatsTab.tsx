@@ -1,12 +1,22 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { computeInningsStats, type OverBarDatum, type RunWormPoint } from '../../lib/statsLogic';
 import type { PlayerLookupMap } from '../../lib/playerLookup';
+import type { FavouriteRow } from '../../types/live';
 import type { BallView, MatchSummary } from '../../types/match';
+import { FanFavouriteSection } from '../FanFavouriteSection';
 
 const LazyScorecardPanel = lazy(() => import('../stats/ScorecardPanel'));
 const LazyLineupsPanel = lazy(() => import('../stats/LineupsPanel'));
 
-type StatsView = 'scorecard' | 'lineups' | 'charts';
+export type StatsView = 'scorecard' | 'lineups' | 'charts' | 'favourites';
+
+interface FavouritesPanelState {
+  rows: FavouriteRow[];
+  myPlayerId: number | null;
+  loading: boolean;
+  error: string | null;
+  onRetry: () => void;
+}
 
 interface StatsTabProps {
   matchId: string;
@@ -14,14 +24,19 @@ interface StatsTabProps {
   summary: MatchSummary | null;
   innings: number;
   playerLookup?: PlayerLookupMap;
+  teamCodes?: Record<string, string>;
   myPlayerId?: number | null;
   onSelectPlayer?: (playerId: number) => void;
+  view?: StatsView;
+  onViewChange?: (view: StatsView) => void;
+  favourites?: FavouritesPanelState;
 }
 
 const SUB_TABS: { id: StatsView; label: string }[] = [
   { id: 'scorecard', label: 'Scorecard' },
   { id: 'lineups', label: 'Lineups' },
   { id: 'charts', label: 'Charts' },
+  { id: 'favourites', label: 'Favourites' },
 ];
 
 export default function StatsTab({
@@ -30,10 +45,19 @@ export default function StatsTab({
   summary,
   innings,
   playerLookup,
+  teamCodes,
   myPlayerId = null,
   onSelectPlayer,
+  view: controlledView,
+  onViewChange,
+  favourites,
 }: StatsTabProps) {
-  const [view, setView] = useState<StatsView>('scorecard');
+  const [internalView, setInternalView] = useState<StatsView>('scorecard');
+  const view = controlledView ?? internalView;
+  const setView = (next: StatsView) => {
+    setInternalView(next);
+    onViewChange?.(next);
+  };
   const stats = useMemo(() => computeInningsStats(balls), [balls]);
 
   return (
@@ -41,7 +65,7 @@ export default function StatsTab({
       <div
         role="tablist"
         aria-label="Stats views"
-        className="grid grid-cols-3 gap-1.5 rounded-sm border border-line bg-surface p-1"
+        className="grid grid-cols-4 gap-1 rounded-sm border border-line bg-surface p-1"
       >
         {SUB_TABS.map((tab) => {
           const active = view === tab.id;
@@ -53,7 +77,7 @@ export default function StatsTab({
               aria-selected={active}
               onClick={() => setView(tab.id)}
               className={[
-                'pressable inline-flex min-h-[44px] items-center justify-center rounded-sm font-mono text-[11px] font-semibold uppercase transition-colors',
+                'pressable inline-flex min-h-[44px] items-center justify-center rounded-sm px-1 font-sans text-[11px] font-semibold whitespace-nowrap uppercase transition-colors',
                 active
                   ? 'bg-signal text-pitch'
                   : 'text-muted hover:text-chalk',
@@ -76,6 +100,7 @@ export default function StatsTab({
           <LazyScorecardPanel
             matchId={matchId}
             {...(playerLookup ? { playerLookup } : {})}
+            {...(teamCodes ? { teamCodes } : {})}
             {...(onSelectPlayer ? { onSelectPlayer } : {})}
           />
         </Suspense>
@@ -95,6 +120,18 @@ export default function StatsTab({
             {...(onSelectPlayer ? { onSelectPlayer } : {})}
           />
         </Suspense>
+      )}
+
+      {view === 'favourites' && favourites && (
+        <FanFavouriteSection
+          rows={favourites.rows}
+          myPlayerId={favourites.myPlayerId}
+          loading={favourites.loading}
+          error={favourites.error}
+          teamCodes={teamCodes ?? {}}
+          onSelectPlayer={onSelectPlayer ?? (() => {})}
+          onRetry={favourites.onRetry}
+        />
       )}
 
       {view === 'charts' && (
@@ -268,7 +305,7 @@ export default function StatsTab({
             <tbody className="divide-y divide-line">
               {stats.batters.map((bat) => (
                 <tr key={bat.name}>
-                  <td className="max-w-[140px] truncate px-4 py-2.5 font-sans text-[13px] font-medium text-chalk">
+                  <td title={bat.name} className="max-w-[140px] truncate px-4 py-2.5 font-sans text-[13px] font-medium text-chalk">
                     {bat.name}
                     {!bat.out && (
                       <span className="ml-1 font-mono text-[10px] text-signal">*</span>
@@ -312,7 +349,7 @@ export default function StatsTab({
             <tbody className="divide-y divide-line">
               {stats.bowlers.map((bowl) => (
                 <tr key={bowl.name}>
-                  <td className="max-w-[150px] truncate px-4 py-2.5 font-sans text-[13px] font-medium text-chalk">
+                  <td title={bowl.name} className="max-w-[150px] truncate px-4 py-2.5 font-sans text-[13px] font-medium text-chalk">
                     {bowl.name}
                   </td>
                   <td className="px-2 py-2.5 text-right text-muted">{bowl.overs}</td>
