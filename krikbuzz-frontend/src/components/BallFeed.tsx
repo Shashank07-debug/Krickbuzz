@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp } from '@phosphor-icons/react';
 import type { BallView, MatchSummary } from '../types/match';
+import { resolvePlayerId, type PlayerLookupMap } from '../lib/playerLookup';
 import {
   ballOverLabel,
   getBallBadge,
@@ -11,6 +12,8 @@ import {
 interface BallFeedProps {
   balls: BallView[];
   summary: MatchSummary | null;
+  playerLookup?: PlayerLookupMap;
+  onSelectPlayer?: (playerId: number) => void;
 }
 
 const CHIP_TONE_CLASSES: Record<BallTone, string> = {
@@ -30,7 +33,12 @@ interface FrozenSnapshot {
   summary: MatchSummary | null;
 }
 
-export function BallFeed({ balls, summary }: BallFeedProps) {
+export function BallFeed({
+  balls,
+  summary,
+  playerLookup,
+  onSelectPlayer,
+}: BallFeedProps) {
   const latestBallsRef = useRef<BallView[]>(balls);
   const latestSummaryRef = useRef<MatchSummary | null>(summary);
   latestBallsRef.current = balls;
@@ -220,7 +228,40 @@ export function BallFeed({ balls, summary }: BallFeedProps) {
 
                       <div className="mt-1 flex items-baseline justify-between gap-3 font-mono text-[11px] text-muted">
                         <span className="min-w-0 break-words">
-                          {ball.batter} · {ball.bowler}
+                          {(() => {
+                            const batId = resolvePlayerId(ball.batter, playerLookup);
+                            const bowlId = resolvePlayerId(ball.bowler, playerLookup);
+                            if (!onSelectPlayer || (!batId && !bowlId)) {
+                              return `${ball.batter} · ${ball.bowler}`;
+                            }
+                            return (
+                              <>
+                                {batId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectPlayer(batId)}
+                                    className="text-left underline decoration-line-strong underline-offset-2 hover:text-chalk"
+                                  >
+                                    {ball.batter}
+                                  </button>
+                                ) : (
+                                  ball.batter
+                                )}
+                                {' · '}
+                                {bowlId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectPlayer(bowlId)}
+                                    className="text-left underline decoration-line-strong underline-offset-2 hover:text-chalk"
+                                  >
+                                    {ball.bowler}
+                                  </button>
+                                ) : (
+                                  ball.bowler
+                                )}
+                              </>
+                            );
+                          })()}
                         </span>
                         <span className="shrink-0 text-right text-chalk/80 tnum">
                           {ball.score.runs}/{ball.score.wickets}

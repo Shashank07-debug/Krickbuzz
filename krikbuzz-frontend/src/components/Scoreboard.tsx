@@ -16,7 +16,9 @@ interface ScoreboardProps {
   mode?: ScoreboardMode;
   overlayVisible?: boolean;
   isCached?: boolean;
+  teamCodes?: Record<string, string>;
   onOpenPredict?: () => void;
+  onPlayerClick?: (name: string) => void;
 }
 
 const CONNECTION_META: Record<
@@ -38,11 +40,13 @@ export function Scoreboard({
   mode = 'sticky',
   overlayVisible = true,
   isCached = false,
+  teamCodes,
   onOpenPredict,
+  onPlayerClick,
 }: ScoreboardProps) {
   const battingTeam = match.innings === 1 ? match.teamA : match.teamB;
   const bowlingTeam = match.innings === 1 ? match.teamB : match.teamA;
-  const battingCode = getTeamInitials(battingTeam);
+  const battingCode = teamCodes?.[battingTeam] ?? getTeamInitials(battingTeam);
   const conn = CONNECTION_META[connectionState];
   const isPaused = match.status === 'PAUSED';
   const showAsCached = isCached || connectionState === 'offline';
@@ -178,9 +182,19 @@ export function Scoreboard({
                     <CaretRight size={11} weight="bold" aria-hidden="true" />
                   </span>
                   <span className="sr-only">Striker:</span>
-                  <span className="min-w-0 truncate font-semibold text-chalk">
-                    {match.batters.striker}
-                  </span>
+                  {onPlayerClick ? (
+                    <button
+                      type="button"
+                      onClick={() => onPlayerClick(match.batters.striker)}
+                      className="min-w-0 truncate text-left font-semibold text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
+                    >
+                      {match.batters.striker}
+                    </button>
+                  ) : (
+                    <span className="min-w-0 truncate font-semibold text-chalk">
+                      {match.batters.striker}
+                    </span>
+                  )}
                   <span className="shrink-0 font-mono text-[10px] font-semibold tracking-wider text-signal uppercase">
                     Bat*
                   </span>
@@ -188,7 +202,17 @@ export function Scoreboard({
                 <div className="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
                   <span className="inline-block w-4 shrink-0" aria-hidden="true" />
                   <span className="sr-only">Non-striker:</span>
-                  <span className="min-w-0 truncate">{match.batters.nonStriker}</span>
+                  {onPlayerClick ? (
+                    <button
+                      type="button"
+                      onClick={() => onPlayerClick(match.batters.nonStriker)}
+                      className="min-w-0 truncate text-left text-muted underline decoration-line/80 underline-offset-2 hover:text-chalk"
+                    >
+                      {match.batters.nonStriker}
+                    </button>
+                  ) : (
+                    <span className="min-w-0 truncate">{match.batters.nonStriker}</span>
+                  )}
                 </div>
               </div>
 
@@ -196,9 +220,19 @@ export function Scoreboard({
                 <span className="shrink-0 font-mono text-[10px] tracking-wider text-muted uppercase">
                   Bowling
                 </span>
-                <span className="min-w-0 truncate text-[13px] font-medium text-chalk">
-                  {match.bowler}
-                </span>
+                {onPlayerClick ? (
+                  <button
+                    type="button"
+                    onClick={() => onPlayerClick(match.bowler)}
+                    className="min-w-0 truncate text-right text-[13px] font-medium text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
+                  >
+                    {match.bowler}
+                  </button>
+                ) : (
+                  <span className="min-w-0 truncate text-[13px] font-medium text-chalk">
+                    {match.bowler}
+                  </span>
+                )}
               </div>
             </div>
 

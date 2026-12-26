@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowClockwise, CircleNotch } from '@phosphor-icons/react';
+import { ArrowClockwise, CircleNotch, Heart } from '@phosphor-icons/react';
 import { fetchLineups } from '../../lib/api';
 import type { PlayerRole } from '../../types/match';
 
 interface LineupsPanelProps {
   matchId: string;
+  myPlayerId?: number | null;
+  onSelectPlayer?: (playerId: number) => void;
 }
 
 const ROLE_LABELS: Record<PlayerRole, string> = {
@@ -14,7 +16,11 @@ const ROLE_LABELS: Record<PlayerRole, string> = {
   WICKET_KEEPER: 'WK',
 };
 
-export default function LineupsPanel({ matchId }: LineupsPanelProps) {
+export default function LineupsPanel({
+  matchId,
+  myPlayerId = null,
+  onSelectPlayer,
+}: LineupsPanelProps) {
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['lineups', matchId],
     queryFn: ({ signal }) => fetchLineups(matchId, signal),
@@ -92,24 +98,57 @@ export default function LineupsPanel({ matchId }: LineupsPanelProps) {
             </header>
 
             <ol className="divide-y divide-line">
-              {sorted.map((player) => (
-                <li
-                  key={player.id}
-                  className="flex items-center justify-between gap-2 px-4 py-2.5"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="w-5 shrink-0 font-mono text-[11px] font-semibold text-muted tnum">
-                      {player.battingOrder}
-                    </span>
-                    <span className="truncate text-[13px] font-medium text-chalk">
-                      {player.name}
-                    </span>
-                  </div>
-                  <span className="shrink-0 rounded-sm border border-line bg-pitch px-2 py-0.5 font-mono text-[10px] text-muted uppercase">
-                    {ROLE_LABELS[player.role] ?? player.role}
-                  </span>
-                </li>
-              ))}
+              {sorted.map((player) => {
+                const isMine = myPlayerId !== null && myPlayerId === player.id;
+                return (
+                  <li key={player.id}>
+                    {onSelectPlayer ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectPlayer(player.id)}
+                        className={[
+                          'pressable flex min-h-[44px] w-full items-center justify-between gap-2 px-4 py-2 text-left transition-colors hover:bg-pitch/60',
+                          isMine ? 'border-l-2 border-signal bg-signal/10' : '',
+                        ].join(' ')}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="w-5 shrink-0 font-mono text-[11px] font-semibold text-muted tnum">
+                            {player.battingOrder}
+                          </span>
+                          <span className="truncate text-[13px] font-medium text-chalk">
+                            {player.name}
+                          </span>
+                          {isMine && (
+                            <Heart
+                              size={12}
+                              weight="fill"
+                              className="shrink-0 text-signal"
+                              aria-label="Your fan favourite"
+                            />
+                          )}
+                        </div>
+                        <span className="shrink-0 rounded-sm border border-line bg-pitch px-2 py-0.5 font-mono text-[10px] text-muted uppercase">
+                          {ROLE_LABELS[player.role] ?? player.role}
+                        </span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="w-5 shrink-0 font-mono text-[11px] font-semibold text-muted tnum">
+                            {player.battingOrder}
+                          </span>
+                          <span className="truncate text-[13px] font-medium text-chalk">
+                            {player.name}
+                          </span>
+                        </div>
+                        <span className="shrink-0 rounded-sm border border-line bg-pitch px-2 py-0.5 font-mono text-[10px] text-muted uppercase">
+                          {ROLE_LABELS[player.role] ?? player.role}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </section>
         );

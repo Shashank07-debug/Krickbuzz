@@ -11,6 +11,7 @@ export interface FavouriteStoreState {
   setFavourites: (matchId: string, rows: FavouriteRow[]) => void;
   setMyPlayerId: (matchId: string, playerId: number | null) => void;
   ingestLiveFavourites: (matchId: string, rows: FavouriteRow[]) => void;
+  clearMyVote: () => void;
 }
 
 export const useFavouriteStore = create<FavouriteStoreState>((set, get) => ({
@@ -41,4 +42,6 @@ export const useFavouriteStore = create<FavouriteStoreState>((set, get) => ({
     if (get().matchId !== matchId) return;
     set({ rows, loaded: true });
   },
+
+  clearMyVote: () => set({ myPlayerId: null }),
 }));

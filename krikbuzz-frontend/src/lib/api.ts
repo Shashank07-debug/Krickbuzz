@@ -4,9 +4,10 @@ import type {
   LineupsResponse,
   MatchSummary,
   MatchView,
+  PlayerCardResponse,
   ScorecardResponse,
 } from '../types/match';
-import type { ChatMessage, LeaderboardRow } from '../types/live';
+import type { ChatMessage, FavouriteRow, LeaderboardRow } from '../types/live';
 import { ENV } from './env';
 
 export type UserRole = 'FAN' | 'ADMIN';
@@ -139,6 +140,64 @@ export async function fetchScorecard(
     signal
   );
   return { innings: Array.isArray(data.innings) ? data.innings : [] };
+}
+
+export async function fetchPlayerCard(
+  playerId: number,
+  signal?: AbortSignal
+): Promise<PlayerCardResponse> {
+  return apiGet<PlayerCardResponse>(`/api/players/${encodeURIComponent(String(playerId))}`, signal);
+}
+
+export async function fetchFavourites(
+  matchId: string,
+  signal?: AbortSignal
+): Promise<FavouriteRow[]> {
+  const data = await apiGet<{ leaderboard: FavouriteRow[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/favourites`,
+    signal
+  );
+  return Array.isArray(data.leaderboard) ? data.leaderboard : [];
+}
+
+export async function fetchMyFavourite(
+  matchId: string,
+  token: string,
+  signal?: AbortSignal
+): Promise<number | null> {
+  const init: RequestInit = {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    ...(signal ? { signal } : {}),
+  };
+  const response = await fetch(
+    `${ENV.apiUrl}/api/matches/${encodeURIComponent(matchId)}/favourite`,
+    init
+  );
+  if (!response.ok) {
+    throw await parseApiError(response);
+  }
+  const data = (await response.json()) as { playerId?: number | null };
+  return typeof data.playerId === 'number' ? data.playerId : null;
+}
+
+export async function postFavouriteVote(
+  matchId: string,
+  playerId: number,
+  token: string
+): Promise<{ playerId: number; leaderboard: FavouriteRow[] }> {
+  const data = await apiPost<{ playerId: number; leaderboard: FavouriteRow[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/favourite`,
+    { playerId },
+    token
+  );
+  return {
+    playerId: data.playerId,
+    leaderboard: Array.isArray(data.leaderboard) ? data.leaderboard : [],
+  };
 }
 
 export async function fetchBallsSince(

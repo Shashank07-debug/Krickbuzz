@@ -1,5 +1,6 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { computeInningsStats, type OverBarDatum, type RunWormPoint } from '../../lib/statsLogic';
+import type { PlayerLookupMap } from '../../lib/playerLookup';
 import type { BallView, MatchSummary } from '../../types/match';
 
 const LazyScorecardPanel = lazy(() => import('../stats/ScorecardPanel'));
@@ -12,6 +13,9 @@ interface StatsTabProps {
   balls: BallView[];
   summary: MatchSummary | null;
   innings: number;
+  playerLookup?: PlayerLookupMap;
+  myPlayerId?: number | null;
+  onSelectPlayer?: (playerId: number) => void;
 }
 
 const SUB_TABS: { id: StatsView; label: string }[] = [
@@ -20,7 +24,15 @@ const SUB_TABS: { id: StatsView; label: string }[] = [
   { id: 'charts', label: 'Charts' },
 ];
 
-export default function StatsTab({ matchId, balls, summary, innings }: StatsTabProps) {
+export default function StatsTab({
+  matchId,
+  balls,
+  summary,
+  innings,
+  playerLookup,
+  myPlayerId = null,
+  onSelectPlayer,
+}: StatsTabProps) {
   const [view, setView] = useState<StatsView>('scorecard');
   const stats = useMemo(() => computeInningsStats(balls), [balls]);
 
@@ -61,7 +73,11 @@ export default function StatsTab({ matchId, balls, summary, innings }: StatsTabP
             </div>
           }
         >
-          <LazyScorecardPanel matchId={matchId} />
+          <LazyScorecardPanel
+            matchId={matchId}
+            {...(playerLookup ? { playerLookup } : {})}
+            {...(onSelectPlayer ? { onSelectPlayer } : {})}
+          />
         </Suspense>
       )}
 
@@ -73,7 +89,11 @@ export default function StatsTab({ matchId, balls, summary, innings }: StatsTabP
             </div>
           }
         >
-          <LazyLineupsPanel matchId={matchId} />
+          <LazyLineupsPanel
+            matchId={matchId}
+            myPlayerId={myPlayerId}
+            {...(onSelectPlayer ? { onSelectPlayer } : {})}
+          />
         </Suspense>
       )}
 

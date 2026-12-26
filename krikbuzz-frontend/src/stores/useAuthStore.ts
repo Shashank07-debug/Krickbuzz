@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ApiError, apiMe, type UserDto } from '../lib/api';
+import { useFavouriteStore } from './useFavouriteStore';
 
 const AUTH_STORAGE_KEY = 'krikbuzz:auth';
 
@@ -81,6 +82,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
 
   logout: (notice) => {
     writeStoredAuth(null);
+    useFavouriteStore.getState().clearMyVote();
     set({ token: null, user: null, notice: notice ?? null });
   },
 

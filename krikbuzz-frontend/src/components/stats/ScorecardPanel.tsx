@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import { ArrowClockwise, CircleNotch } from '@phosphor-icons/react';
 import { useMatchScorecard } from '../../hooks/useMatchScorecard';
+import { resolvePlayerId, type PlayerLookupMap } from '../../lib/playerLookup';
 import { useMatchStore } from '../../stores/useMatchStore';
 import type { ScorecardInnings } from '../../types/match';
 
 interface ScorecardPanelProps {
   matchId: string;
+  playerLookup?: PlayerLookupMap;
+  onSelectPlayer?: (playerId: number) => void;
 }
 
-export default function ScorecardPanel({ matchId }: ScorecardPanelProps) {
+export default function ScorecardPanel({
+  matchId,
+  playerLookup,
+  onSelectPlayer,
+}: ScorecardPanelProps) {
   const latestSeq = useMatchStore((s) => s.maxSeenSeq);
   const innings = useMatchStore((s) => s.match?.innings ?? 1);
   const loopResetCount = useMatchStore((s) => s.loopResetCount);
@@ -189,36 +196,52 @@ export default function ScorecardPanel({ matchId }: ScorecardPanelProps) {
         </div>
 
         <ul className="divide-y divide-line">
-          {card.batting.map((row) => (
-            <li
-              key={row.name}
-              className="grid grid-cols-[minmax(0,1fr)_32px_26px_22px_22px_46px] items-start gap-1 px-3 py-2.5 text-[12px] tnum"
-            >
-              <div className="min-w-0 pr-1">
-                <p className="truncate font-sans text-[13px] font-semibold text-chalk">
-                  {row.name}
-                  {!row.out && (
-                    <span className="ml-1 font-mono text-[10px] text-signal">*</span>
+          {card.batting.map((row) => {
+            const pid = resolvePlayerId(row.name, playerLookup);
+            return (
+              <li
+                key={row.name}
+                className="grid grid-cols-[minmax(0,1fr)_32px_26px_22px_22px_46px] items-start gap-1 px-3 py-2.5 text-[12px] tnum"
+              >
+                <div className="min-w-0 pr-1">
+                  {onSelectPlayer && pid ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectPlayer(pid)}
+                      className="max-w-full truncate text-left font-sans text-[13px] font-semibold text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
+                    >
+                      {row.name}
+                      {!row.out && (
+                        <span className="ml-1 font-mono text-[10px] text-signal">*</span>
+                      )}
+                    </button>
+                  ) : (
+                    <p className="truncate font-sans text-[13px] font-semibold text-chalk">
+                      {row.name}
+                      {!row.out && (
+                        <span className="ml-1 font-mono text-[10px] text-signal">*</span>
+                      )}
+                    </p>
                   )}
-                </p>
-                <p
-                  className={[
-                    'mt-0.5 truncate font-mono text-[10px]',
-                    row.out ? 'text-muted' : 'text-signal/85',
-                  ].join(' ')}
-                >
-                  {row.out ? row.howOut ?? 'out' : 'not out'}
-                </p>
-              </div>
-              <span className="text-right font-mono font-bold text-chalk">{row.runs}</span>
-              <span className="text-right font-mono text-muted">{row.balls}</span>
-              <span className="text-right font-mono text-muted">{row.fours}</span>
-              <span className="text-right font-mono text-muted">{row.sixes}</span>
-              <span className="text-right font-mono text-muted">
-                {row.strikeRate.toFixed(1)}
-              </span>
-            </li>
-          ))}
+                  <p
+                    className={[
+                      'mt-0.5 truncate font-mono text-[10px]',
+                      row.out ? 'text-muted' : 'text-signal/85',
+                    ].join(' ')}
+                  >
+                    {row.out ? row.howOut ?? 'out' : 'not out'}
+                  </p>
+                </div>
+                <span className="text-right font-mono font-bold text-chalk">{row.runs}</span>
+                <span className="text-right font-mono text-muted">{row.balls}</span>
+                <span className="text-right font-mono text-muted">{row.fours}</span>
+                <span className="text-right font-mono text-muted">{row.sixes}</span>
+                <span className="text-right font-mono text-muted">
+                  {row.strikeRate.toFixed(1)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
 
         <div className="flex items-center justify-between gap-2 border-t border-line bg-pitch/50 px-3 py-2 font-mono text-[11px] tnum">
@@ -239,9 +262,34 @@ export default function ScorecardPanel({ matchId }: ScorecardPanelProps) {
           <h4 className="font-mono text-[10px] font-semibold tracking-wider text-muted uppercase">
             Yet to bat ({activeInnings.yetToBat.length})
           </h4>
-          <p className="mt-2 text-[13px] leading-relaxed text-chalk/85">
-            {activeInnings.yetToBat.join(', ')}
-          </p>
+          {onSelectPlayer && playerLookup && playerLookup.size > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {activeInnings.yetToBat.map((name) => {
+                const pid = resolvePlayerId(name, playerLookup);
+                return pid ? (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => onSelectPlayer(pid)}
+                    className="pressable inline-flex min-h-[36px] items-center rounded-sm border border-line bg-pitch/60 px-2.5 text-[12px] text-chalk/90 hover:border-signal/60"
+                  >
+                    {name}
+                  </button>
+                ) : (
+                  <span
+                    key={name}
+                    className="inline-flex min-h-[36px] items-center rounded-sm border border-line bg-pitch/40 px-2.5 text-[12px] text-muted"
+                  >
+                    {name}
+                  </span>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-2 text-[13px] leading-relaxed text-chalk/85">
+              {activeInnings.yetToBat.join(', ')}
+            </p>
+          )}
         </section>
       )}
 
@@ -257,25 +305,38 @@ export default function ScorecardPanel({ matchId }: ScorecardPanelProps) {
         </div>
 
         <ul className="divide-y divide-line">
-          {card.bowling.map((row) => (
-            <li
-              key={row.name}
-              className="grid grid-cols-[minmax(0,1fr)_32px_22px_28px_24px_46px] items-center gap-1 px-3 py-2.5 text-[12px] tnum"
-            >
-              <span className="truncate pr-1 font-sans text-[13px] font-semibold text-chalk">
-                {row.name}
-              </span>
-              <span className="text-right font-mono text-muted">{row.overs}</span>
-              <span className="text-right font-mono text-muted">{row.maidens}</span>
-              <span className="text-right font-mono text-muted">{row.runs}</span>
-              <span className="text-right font-mono font-bold text-chalk">
-                {row.wickets}
-              </span>
-              <span className="text-right font-mono text-muted">
-                {row.economy.toFixed(2)}
-              </span>
-            </li>
-          ))}
+          {card.bowling.map((row) => {
+            const pid = resolvePlayerId(row.name, playerLookup);
+            return (
+              <li
+                key={row.name}
+                className="grid grid-cols-[minmax(0,1fr)_32px_22px_28px_24px_46px] items-center gap-1 px-3 py-2.5 text-[12px] tnum"
+              >
+                {onSelectPlayer && pid ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectPlayer(pid)}
+                    className="max-w-full truncate pr-1 text-left font-sans text-[13px] font-semibold text-chalk underline decoration-line-strong underline-offset-2 hover:decoration-signal"
+                  >
+                    {row.name}
+                  </button>
+                ) : (
+                  <span className="truncate pr-1 font-sans text-[13px] font-semibold text-chalk">
+                    {row.name}
+                  </span>
+                )}
+                <span className="text-right font-mono text-muted">{row.overs}</span>
+                <span className="text-right font-mono text-muted">{row.maidens}</span>
+                <span className="text-right font-mono text-muted">{row.runs}</span>
+                <span className="text-right font-mono font-bold text-chalk">
+                  {row.wickets}
+                </span>
+                <span className="text-right font-mono text-muted">
+                  {row.economy.toFixed(2)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

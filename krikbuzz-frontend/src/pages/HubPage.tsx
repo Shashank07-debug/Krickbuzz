@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowClockwise,
@@ -12,11 +13,13 @@ import {
 import { resolveTeamCode, useMatchesHub, useTeamCodes } from '../hooks/useMatchesHub';
 import { formatLastUpdated } from '../lib/scorecardCache';
 import { useAuthStore } from '../stores/useAuthStore';
+import { SignOutDialog } from '../components/SignOutDialog';
 import type { MatchView } from '../types/match';
 
 export function HubPage() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const {
     matches,
     isLoading,
@@ -56,7 +59,7 @@ export function HubPage() {
             {user ? (
               <button
                 type="button"
-                onClick={() => logout()}
+                onClick={() => setConfirmSignOut(true)}
                 aria-label={`Sign out ${user.name}`}
                 className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-sm border border-line bg-surface px-2.5 font-mono text-[10px] font-semibold text-chalk"
               >
@@ -214,6 +217,16 @@ export function HubPage() {
           </section>
         )}
       </main>
+
+      <SignOutDialog
+        open={confirmSignOut}
+        userName={user?.name ?? null}
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          logout();
+        }}
+      />
     </div>
   );
 }

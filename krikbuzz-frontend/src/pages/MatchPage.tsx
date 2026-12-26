@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   ArrowClockwise,
   CircleNotch,
@@ -12,8 +13,11 @@ import {
 } from '@phosphor-icons/react';
 import { groupBallsByOverNewestFirst } from '../lib/ballFormat';
 import { unlockAudio } from '../lib/audioHaptics';
+import { fetchLineups } from '../lib/api';
 import { clearMatchEffect } from '../lib/dispatchEffect';
+import { buildPlayerLookup, resolvePlayerId } from '../lib/playerLookup';
 import { useLiveMatch } from '../hooks/useLiveMatch';
+import { useMatchFavourites } from '../hooks/useMatchFavourites';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useMatchStore } from '../stores/useMatchStore';
@@ -28,11 +32,14 @@ import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
 import { PredictTab } from '../components/tabs/PredictTab';
 import { ChatTab } from '../components/tabs/ChatTab';
 import { AskTab } from '../components/tabs/AskTab';
+import { FanFavouriteSection } from '../components/FanFavouriteSection';
+import { SignOutDialog } from '../components/SignOutDialog';
 import { formatLastUpdated } from '../lib/scorecardCache';
 
-// Lazy-load GSAP motion overlays and Stats tab so initial JS stays slim
+// Lazy-load GSAP motion overlays, Stats tab, and Player card bottom sheet
 const LazyMatchEffects = lazy(() => import('../components/effects/MatchEffects'));
 const LazyStatsTab = lazy(() => import('../components/tabs/StatsTab'));
+const LazyPlayerCardSheet = lazy(() => import('../components/PlayerCardSheet'));
 
 // Lazy-load dev-only effects trigger panel (stripped from production builds)
 const LazyDevPanel = import.meta.env.DEV
@@ -51,6 +58,7 @@ export function MatchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<MatchTab>(() => parseTab(searchParams.get('tab')));
   const [showCompactOverlay, setShowCompactOverlay] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const scoreboardSentinelRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = useReducedMotion();
 
@@ -111,6 +119,62 @@ export function MatchPage() {
   }, [useStressFixture]);
 
   const { retry, refreshMatch } = useLiveMatch(id, !useStressFixture);
+  const favourites = useMatchFavourites(id);
+
+  // Shared lineups cache (also populates compact scoreboard team codes + player name->id map)
+  const lineupsQuery = useQuery({
+    queryKey: ['lineups', id],
+    queryFn: ({ signal }) => fetchLineups(id, signal),
+    enabled: !useStressFixture,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    retry: 1,
+  });
+
+  const playerLookup = useMemo(
+    () => buildPlayerLookup(lineupsQuery.data),
+    [lineupsQuery.data]
+  );
+
+  const matchTeamCodes = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const team of lineupsQuery.data?.teams ?? []) {
+      if (team.name && team.code) {
+        map[team.name] = team.code;
+      }
+    }
+    return map;
+  }, [lineupsQuery.data]);
+
+  const rawPlayerParam = searchParams.get('player');
+  const selectedPlayerId = useMemo(() => {
+    if (!rawPlayerParam) return null;
+    const parsed = Number.parseInt(rawPlayerParam, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  }, [rawPlayerParam]);
+
+  const openPlayer = useCallback(
+    (playerId: number) => {
+      const next = new URLSearchParams(searchParams);
+      next.set('player', String(playerId));
+      setSearchParams(next, { replace: false });
+    },
+    [searchParams, setSearchParams]
+  );
+
+  const closePlayer = useCallback(() => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('player');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
+  const handlePlayerNameClick = useCallback(
+    (name: string) => {
+      const pid = resolvePlayerId(name, playerLookup);
+      if (pid) openPlayer(pid);
+    },
+    [playerLookup, openPlayer]
+  );
 
   const liveMatch = useMatchStore((s) => s.match);
   const liveBalls = useMatchStore((s) => s.balls);
@@ -172,7 +236,7 @@ export function MatchPage() {
   };
 
   const loginHref = `/login?next=${encodeURIComponent(
-    activeTab === 'feed' ? `/match/${id}` : `/match/${id}?tab=${activeTab}`
+    `${`/match/${id}`}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`
   )}`;
 
   return (
@@ -227,7 +291,7 @@ export function MatchPage() {
             {user ? (
               <button
                 type="button"
-                onClick={() => logout()}
+                onClick={() => setConfirmSignOut(true)}
                 aria-label={`Sign out ${user.name}`}
                 className="pressable inline-flex min-h-[44px] items-center gap-1 rounded-sm border border-line bg-surface px-2.5 font-mono text-[10px] font-semibold text-chalk"
               >
@@ -301,7 +365,9 @@ export function MatchPage() {
               collapsed={false}
               mode="flow"
               isCached={isCachedSnapshot}
+              teamCodes={matchTeamCodes}
               onOpenPredict={() => handleSelectTab('predict')}
+              {...(playerLookup.size > 0 ? { onPlayerClick: handlePlayerNameClick } : {})}
             />
             <div ref={scoreboardSentinelRef} className="h-0 w-full" aria-hidden="true" />
             <Scoreboard
@@ -312,6 +378,7 @@ export function MatchPage() {
               mode="fixed-overlay"
               overlayVisible={showCompactOverlay}
               isCached={isCachedSnapshot}
+              teamCodes={matchTeamCodes}
             />
           </>
         ) : (
@@ -322,6 +389,7 @@ export function MatchPage() {
             collapsed
             mode="sticky"
             isCached={isCachedSnapshot}
+            teamCodes={matchTeamCodes}
           />
         )
       ) : (
@@ -367,18 +435,37 @@ export function MatchPage() {
               </span>
               <CheerButton />
             </div>
-            <BallFeed key={id} balls={balls} summary={summary} />
+            <BallFeed
+              key={id}
+              balls={balls}
+              summary={summary}
+              playerLookup={playerLookup}
+              onSelectPlayer={openPlayer}
+            />
           </>
         )}
 
         {activeTab === 'predict' && match && (
-          <PredictTab
-            key={id}
-            matchId={id}
-            match={match}
-            currentOverBalls={currentOverBalls}
-            onRefetchMatch={refreshMatch}
-          />
+          <>
+            <PredictTab
+              key={id}
+              matchId={id}
+              match={match}
+              currentOverBalls={currentOverBalls}
+              onRefetchMatch={refreshMatch}
+            />
+            <div className="mx-auto -mt-24 w-full max-w-[768px] px-4 pb-28">
+              <FanFavouriteSection
+                rows={favourites.rows}
+                myPlayerId={favourites.myPlayerId}
+                loading={favourites.loadingList}
+                error={favourites.listError}
+                teamCodes={matchTeamCodes}
+                onSelectPlayer={openPlayer}
+                onRetry={favourites.reloadList}
+              />
+            </div>
+          </>
         )}
 
         {activeTab === 'chat' && <ChatTab key={id} matchId={id} />}
@@ -399,10 +486,29 @@ export function MatchPage() {
               balls={balls}
               summary={summary}
               innings={match.innings}
+              playerLookup={playerLookup}
+              myPlayerId={favourites.myPlayerId}
+              onSelectPlayer={openPlayer}
             />
           </Suspense>
         )}
       </main>
+
+      {/* Lazy-loaded accessible bottom-sheet player card */}
+      {selectedPlayerId !== null && (
+        <Suspense fallback={null}>
+          <LazyPlayerCardSheet
+            matchId={id}
+            playerId={selectedPlayerId}
+            myPlayerId={favourites.myPlayerId}
+            votingPlayerId={favourites.votingPlayerId}
+            voteError={favourites.voteError}
+            voteOk={favourites.voteOk}
+            onVote={favourites.voteForPlayer}
+            onClose={closePlayer}
+          />
+        </Suspense>
+      )}
 
       {/* Lazy-loaded, non-blocking, error-isolated GSAP motion overlay */}
       {activeEffect && (
@@ -418,6 +524,16 @@ export function MatchPage() {
       )}
 
       <BottomNav activeTab={activeTab} onSelect={handleSelectTab} />
+
+      <SignOutDialog
+        open={confirmSignOut}
+        userName={user?.name ?? null}
+        onCancel={() => setConfirmSignOut(false)}
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          logout();
+        }}
+      />
     </div>
   );
 }
