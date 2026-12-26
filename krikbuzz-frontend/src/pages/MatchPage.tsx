@@ -26,6 +26,7 @@ import type { BallView, MatchSummary, MatchTab, MatchView } from '../types/match
 import { Scoreboard } from '../components/Scoreboard';
 import { MatchSwitcher } from '../components/MatchSwitcher';
 import { BallFeed } from '../components/BallFeed';
+import { NextBatterCard } from '../components/NextBatterCard';
 import { BottomNav } from '../components/BottomNav';
 import { CheerButton } from '../components/CheerButton';
 import { EffectErrorBoundary } from '../components/EffectErrorBoundary';
@@ -470,6 +471,14 @@ export function MatchPage() {
               </span>
               <CheerButton />
             </div>
+            <NextBatterCard
+              matchId={id}
+              match={match}
+              lineups={lineupsQuery.data}
+              playerLookup={playerLookup}
+              enabled={!useStressFixture}
+              onSelectPlayer={openPlayer}
+            />
             <BallFeed
               key={id}
               balls={balls}

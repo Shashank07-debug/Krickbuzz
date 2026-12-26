@@ -8,6 +8,7 @@ interface UseMatchScorecardOptions {
   matchId: string;
   latestSeq: number;
   innings: number;
+  wickets?: number;
   loopResetCount: number;
   connectionState: ConnectionState;
   enabled?: boolean;
@@ -17,6 +18,7 @@ export function useMatchScorecard({
   matchId,
   latestSeq,
   innings,
+  wickets = 0,
   loopResetCount,
   connectionState,
   enabled = true,
@@ -33,6 +35,7 @@ export function useMatchScorecard({
   const requestIdRef = useRef(0);
 
   const prevInningsRef = useRef(innings);
+  const prevWicketsRef = useRef(wickets);
   const prevLoopResetRef = useRef(loopResetCount);
   const prevConnRef = useRef(connectionState);
   const prevSeqRef = useRef(latestSeq);
@@ -132,6 +135,7 @@ export function useMatchScorecard({
     setLastFetchedAt(null);
     lastFetchStartedAtRef.current = 0;
     prevInningsRef.current = innings;
+    prevWicketsRef.current = wickets;
     prevLoopResetRef.current = loopResetCount;
     prevConnRef.current = connectionState;
     prevSeqRef.current = latestSeq;
@@ -151,21 +155,23 @@ export function useMatchScorecard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, enabled]);
 
-  // Immediate refresh on innings change, loop reset, or reconnect to 'live'
+  // Immediate refresh on innings change, wicket, loop reset, or reconnect to 'live'
   useEffect(() => {
     if (!enabled) return;
     const inningsChanged = innings !== prevInningsRef.current;
+    const wicketFell = wickets > prevWicketsRef.current;
     const loopReset = loopResetCount !== prevLoopResetRef.current;
     const reconnected =
       prevConnRef.current !== 'live' && connectionState === 'live' && lastFetchStartedAtRef.current > 0;
     const ballAdvanced = latestSeq > prevSeqRef.current;
 
     prevInningsRef.current = innings;
+    prevWicketsRef.current = wickets;
     prevLoopResetRef.current = loopResetCount;
     prevConnRef.current = connectionState;
     prevSeqRef.current = latestSeq;
 
-    if (inningsChanged || loopReset || reconnected) {
+    if (inningsChanged || wicketFell || loopReset || reconnected) {
       if (loopReset) {
         setData(null);
       }
@@ -173,7 +179,7 @@ export function useMatchScorecard({
     } else if (ballAdvanced) {
       scheduleThrottledFetch(matchId, false);
     }
-  }, [enabled, matchId, innings, loopResetCount, connectionState, latestSeq, scheduleThrottledFetch]);
+  }, [enabled, matchId, innings, wickets, loopResetCount, connectionState, latestSeq, scheduleThrottledFetch]);
 
   const refetch = useCallback(() => {
     scheduleThrottledFetch(matchId, true);
