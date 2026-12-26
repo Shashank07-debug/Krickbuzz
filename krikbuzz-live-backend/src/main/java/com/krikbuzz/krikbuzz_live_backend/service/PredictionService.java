@@ -71,10 +71,15 @@ public class PredictionService {
                 .build());
     }
 
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 2000)
     @Transactional
     public void scoreFinishedOvers() {
-        String matchId = props.simulator().matchId();
+        for (Match match : matches.findAll()) {
+            scoreMatch(match.getId());
+        }
+    }
+
+    private void scoreMatch(String matchId) {
         Ball last = balls.findTopByMatchIdOrderBySeqDesc(matchId).orElse(null);
         if (last == null) return;
         long finished = last.isLegal() && last.getBallInOver() == 6
