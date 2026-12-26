@@ -1,34 +1,97 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { computeInningsStats, type OverBarDatum, type RunWormPoint } from '../../lib/statsLogic';
 import type { BallView, MatchSummary } from '../../types/match';
 
+const LazyScorecardPanel = lazy(() => import('../stats/ScorecardPanel'));
+const LazyLineupsPanel = lazy(() => import('../stats/LineupsPanel'));
+
+type StatsView = 'scorecard' | 'lineups' | 'charts';
+
 interface StatsTabProps {
+  matchId: string;
   balls: BallView[];
   summary: MatchSummary | null;
   innings: number;
 }
 
-export default function StatsTab({ balls, summary, innings }: StatsTabProps) {
+const SUB_TABS: { id: StatsView; label: string }[] = [
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'lineups', label: 'Lineups' },
+  { id: 'charts', label: 'Charts' },
+];
+
+export default function StatsTab({ matchId, balls, summary, innings }: StatsTabProps) {
+  const [view, setView] = useState<StatsView>('scorecard');
   const stats = useMemo(() => computeInningsStats(balls), [balls]);
 
-  if (!stats) {
-    return (
-      <div className="mx-auto flex w-full max-w-[768px] flex-col gap-4 px-4 pt-4 pb-28">
-        <h2 className="font-display text-[32px] leading-none font-black text-chalk uppercase">
-          Innings stats
-        </h2>
-        <div className="border border-line bg-surface p-5">
-          <p className="text-[14px] text-muted">
-            Waiting for deliveries in Innings {innings}. Charts and figures will appear as soon as balls are loaded.
-          </p>
-        </div>
-        <SummaryCard summary={summary} currentInnings={innings} />
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto flex w-full max-w-[768px] flex-col gap-5 px-4 pt-4 pb-28">
+    <div className="mx-auto flex w-full max-w-[768px] flex-col gap-4 px-4 pt-4 pb-28">
+      <div
+        role="tablist"
+        aria-label="Stats views"
+        className="grid grid-cols-3 gap-1.5 rounded-sm border border-line bg-surface p-1"
+      >
+        {SUB_TABS.map((tab) => {
+          const active = view === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setView(tab.id)}
+              className={[
+                'pressable inline-flex min-h-[44px] items-center justify-center rounded-sm font-mono text-[11px] font-semibold uppercase transition-colors',
+                active
+                  ? 'bg-signal text-pitch'
+                  : 'text-muted hover:text-chalk',
+              ].join(' ')}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {view === 'scorecard' && (
+        <Suspense
+          fallback={
+            <div className="border border-line bg-surface p-4 font-mono text-[12px] text-muted">
+              Loading scorecard...
+            </div>
+          }
+        >
+          <LazyScorecardPanel matchId={matchId} />
+        </Suspense>
+      )}
+
+      {view === 'lineups' && (
+        <Suspense
+          fallback={
+            <div className="border border-line bg-surface p-4 font-mono text-[12px] text-muted">
+              Loading lineups...
+            </div>
+          }
+        >
+          <LazyLineupsPanel matchId={matchId} />
+        </Suspense>
+      )}
+
+      {view === 'charts' && (
+        !stats ? (
+          <div className="flex flex-col gap-4">
+            <h2 className="font-display text-[32px] leading-none font-black text-chalk uppercase">
+              Innings stats
+            </h2>
+            <div className="border border-line bg-surface p-5">
+              <p className="text-[14px] text-muted">
+                Waiting for deliveries in Innings {innings}. Charts and figures will appear as soon as balls are loaded.
+              </p>
+            </div>
+            <SummaryCard summary={summary} currentInnings={innings} />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
       {/* Header with honest complete vs partial label */}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -248,6 +311,9 @@ export default function StatsTab({ balls, summary, innings }: StatsTabProps) {
       </section>
 
       <SummaryCard summary={summary} currentInnings={stats.innings} />
+          </div>
+        )
+      )}
     </div>
   );
 }

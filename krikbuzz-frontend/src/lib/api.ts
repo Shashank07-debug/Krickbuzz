@@ -4,6 +4,7 @@ import type {
   LineupsResponse,
   MatchSummary,
   MatchView,
+  ScorecardResponse,
 } from '../types/match';
 import type { ChatMessage, LeaderboardRow } from '../types/live';
 import { ENV } from './env';
@@ -127,6 +128,17 @@ export async function fetchLineups(
     signal
   );
   return { teams: Array.isArray(data.teams) ? data.teams : [] };
+}
+
+export async function fetchScorecard(
+  matchId: string,
+  signal?: AbortSignal
+): Promise<ScorecardResponse> {
+  const data = await apiGet<ScorecardResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/scorecard`,
+    signal
+  );
+  return { innings: Array.isArray(data.innings) ? data.innings : [] };
 }
 
 export async function fetchBallsSince(

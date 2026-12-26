@@ -393,7 +393,13 @@ export function MatchPage() {
               </div>
             }
           >
-            <LazyStatsTab key={id} balls={balls} summary={summary} innings={match.innings} />
+            <LazyStatsTab
+              key={id}
+              matchId={id}
+              balls={balls}
+              summary={summary}
+              innings={match.innings}
+            />
           </Suspense>
         )}
       </main>

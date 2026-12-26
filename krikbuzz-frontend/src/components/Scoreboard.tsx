@@ -120,13 +120,13 @@ export function Scoreboard({
                   className={`inline-block h-2 w-2 shrink-0 rounded-full ${showAsCached ? 'bg-muted' : 'bg-signal'}`}
                   aria-hidden="true"
                 />
-                <span className="truncate font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
+                <span className="shrink-0 whitespace-nowrap font-mono text-[11px] font-semibold tracking-wider text-chalk uppercase">
                   Inn {match.innings}
                 </span>
-                <span className="text-line-strong" aria-hidden="true">
+                <span className="shrink-0 text-line-strong" aria-hidden="true">
                   /
                 </span>
-                <span className="truncate text-[12px] text-muted">
+                <span className="min-w-0 truncate text-[12px] text-muted">
                   vs {bowlingTeam}
                 </span>
               </div>
